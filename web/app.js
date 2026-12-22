@@ -43,11 +43,11 @@ function show(...nodes) {
 }
 const message = (text = '', kind = '') => el('p', { className: `message ${kind}`, role: kind === 'bad' ? 'alert' : 'status' }, text);
 
-/** Runs a task for a button: blocks a second click and puts any error in the message line. */
 /** The message of an error, with a link when the user has to change the token on GitHub. */
 const explain = (e) => [e.message, ...(['too_wide', 'not_selected'].includes(e.code)
   ? [' ', el('a', { href: 'https://github.com/settings/personal-access-tokens', target: '_blank', rel: 'noopener' }, 'GitHub 토큰 목록 열기')] : [])];
 
+/** Runs a task for a button: blocks a second click and puts any error in the message line. */
 async function run(button, note, task) {
   button.disabled = true;
   note.className = 'message';
