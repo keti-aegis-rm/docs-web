@@ -14,6 +14,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# Logos that are meant to be public. The README says where each one comes from.
+LOGOS = {f"web/logos/{name}.png" for name in ("aegis-rm", "aegis-rm-icon", "keti")}
 BANNED = re.compile("[\u2013\u2014\u00b7\u300c\u300d\u300e\u300f]")
 RULES = {
     "real document number": re.compile(r"\bAEGISRM-[A-Z]{3}-[A-Z]"),
@@ -41,7 +43,7 @@ def main():
     texts = {"commit messages": git("log", "--format=%an <%ae>%n%B", "HEAD")}
     found = []
     for name in git("ls-files", "--cached", "--others", "--exclude-standard").splitlines():
-        if name == "scripts/check_text.py" or name == "package-lock.json":
+        if name == "scripts/check_text.py" or name == "package-lock.json" or name in LOGOS:
             continue
         if name.endswith((".hwpx", ".hwp", ".pdf")):
             found.append(f"{name}: document file")

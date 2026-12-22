@@ -1,5 +1,6 @@
 // The page. Text from people is only ever set as text, never as HTML.
 
+import { PARTNERS, PROJECT } from './about.js';
 import { call, finishLogin, getFile, getJson, signedIn, signOut, startLogin } from './api.js';
 import { HwpxError, documentPath, parseInfo, readInfo, stamp, templateValues, validate } from './lib/hwpx.js';
 
@@ -24,7 +25,18 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-const show = (...nodes) => main.replaceChildren(...nodes.filter(Boolean));
+let body = null; // the part of the page below the title
+
+/** Shows a title and an empty page below it. */
+function frame(title, lead) {
+  body = el('div', { className: 'body' });
+  main.replaceChildren(el('div', { className: 'head' }, el('h2', {}, title), lead && el('p', {}, lead)), body);
+}
+
+function show(...nodes) {
+  if (!body) frame('문서 관리');
+  body.replaceChildren(...nodes.filter(Boolean));
+}
 const message = (text = '', kind = '') => el('p', { className: `message ${kind}`, role: kind === 'bad' ? 'alert' : 'status' }, text);
 
 /** Runs a task for a button: blocks a second click and puts any error in the message line. */
@@ -66,13 +78,34 @@ async function downloadStamped({ docid, title, org, author, scope }) {
 function showLogin(error) {
   me = null;
   document.getElementById('nav').hidden = document.getElementById('account').hidden = true;
-  show(
-    el('h2', {}, '로그인'),
-    el('p', {}, '문서 저장소에 접근할 수 있는 GitHub 계정으로 로그인하면 문서번호 할당, 템플릿 내려받기, 문서 올리기를 할 수 있습니다.'),
-    el('button', { onclick: startLogin }, 'GitHub로 로그인'),
-    error ? message(error, 'bad') : null,
-  );
+  body = null;
+  main.replaceChildren(el('div', { className: 'login' },
+    el('div', {},
+      el('h2', {}, '문서번호를 받고 문서를 올리는 곳'),
+      el('p', {}, '문서 저장소에 접근할 수 있는 GitHub 계정으로 로그인해 주세요. 번호가 적힌 템플릿을 받아 작성하고, 올린 문서는 관리자가 승인합니다.'),
+      el('button', { onclick: startLogin }, 'GitHub로 로그인'),
+      error ? message(error, 'bad') : null),
+    el('img', { src: 'sheet.svg', alt: '' })),
+  el('div', { className: 'about' }, ...about()));
 }
+
+/** The project introduction and the participating organizations. */
+function about() {
+  return [
+    el('section', { className: 'intro' },
+      el('div', {},
+        el('img', { className: 'wordmark', src: 'logos/aegis-rm.png', alt: 'AEGIS-RM' }),
+        el('h3', {}, PROJECT.name),
+        el('p', {}, PROJECT.text),
+        el('dl', { className: 'facts' }, PROJECT.facts.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]))),
+      el('dl', { className: 'fields' }, PROJECT.fields.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
+    el('section', {}, el('h3', {}, '참여기관'),
+      el('ul', { className: 'partners' }, PARTNERS.map((p) => el('li', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener' },
+        p.logo ? el('img', { src: `logos/${p.logo}`, alt: p.name }) : el('b', {}, p.name), el('span', {}, p.role)))))),
+  ];
+}
+
+const aboutView = () => show(el('div', { className: 'panel about' }, ...about()));
 
 function newView() {
   const type = el('select', { required: true }, options(Object.entries(me.types).map(([k, v]) => [k, `${v} (${k})`]), '골라 주세요'));
@@ -98,8 +131,9 @@ function newView() {
     title.value = '';
     const done = message();
     const get = el('button', { onclick: () => run(get, done, () => downloadStamped(made)) }, '번호가 적힌 템플릿 내려받기');
-    result.replaceChildren(el('div', { className: 'panel' },
-      el('div', { className: 'number' }, made.docid), el('div', {}, made.title), el('div', { className: 'actions' }, get), done));
+    result.replaceChildren(el('div', { className: 'panel issued' },
+      el('div', { className: 'number' }, made.docid), el('div', { className: 'name' }, made.title), el('div', { className: 'actions' }, get), done));
+    result.scrollIntoView({ block: 'nearest' });
     return '문서번호를 할당했습니다';
   };
 
@@ -108,8 +142,8 @@ function newView() {
     result.replaceChildren(el('div', { className: 'panel' },
       el('p', { className: 'first' }, '같은 유형과 기관에 할당만 되고 아직 쓰지 않은 번호가 있습니다. 쓰려는 문서가 이 가운데 있으면 새 번호를 받지 마세요. 신청자가 없는 번호는 여기서 가져갈 수 있고, 본인 번호는 내 문서에 있습니다.'),
       el('ul', { className: 'reserved' }, rows.map((r) => el('li', {},
-        el('span', {}, `${r.docid} ${r.title}${r.requestedBy ? ` (${r.requestedBy})` : ''}`),
-        r.requestedBy ? null : el('button', { type: 'button', className: 'quiet', ariaLabel: `${r.docid} 이 번호 쓰기`, onclick: () => confirmTake(r, rows) }, '이 번호 쓰기')))),
+        el('div', {}, el('div', { className: 'name' }, r.title), el('div', { className: 'id' }, r.docid)),
+        r.requestedBy ? el('span', { className: 'hint' }, `신청자 ${r.requestedBy}`) : el('button', { type: 'button', className: 'quiet', ariaLabel: `${r.docid} 이 번호 쓰기`, onclick: () => confirmTake(r, rows) }, '이 번호 쓰기')))),
       el('div', { className: 'actions' }, more)));
     result.scrollIntoView({ block: 'nearest' });
   };
@@ -127,8 +161,7 @@ function newView() {
     result.replaceChildren(el('div', { className: 'panel' },
       el('p', { className: 'first' }, '이 예정 번호를 본인 번호로 받을까요? 잘못 가져간 번호는 관리자만 되돌릴 수 있습니다.'),
       el('div', { className: 'number' }, row.docid),
-      el('div', {}, `기관: ${me.orgs[org.value]}`),
-      el('div', {}, `문서명: ${row.title}`),
+      el('dl', { className: 'facts' }, el('dt', {}, '기관'), el('dd', {}, me.orgs[org.value]), el('dt', {}, '문서명'), el('dd', {}, row.title)),
       el('div', { className: 'actions' }, take, el('button', { type: 'button', className: 'quiet', onclick: () => showReserved(rows) }, '목록으로'))));
     take.focus();
   };
@@ -149,42 +182,60 @@ function newView() {
     return el('li', {}, b);
   });
 
-  show(
-    el('h2', {}, '새 문서'),
-    result,
-    el('div', { className: 'panel' }, el('form', { onsubmit: submit },
-      el('label', {}, '문서 유형', type),
-      el('label', {}, '기관', org),
-      el('label', {}, '문서명', title),
-      el('label', {}, '작성자', author, el('span', { className: 'hint' }, '템플릿의 작성 칸에 적힙니다. 서버로 보내지 않습니다.')),
-      el('label', {}, '배포 범위', scope),
-      el('div', {}, button)), note),
-    el('details', { className: 'panel' }, el('summary', {}, '번호 없이 빈 템플릿만 받기'), el('ul', { className: 'templates' }, blanks), blankNote),
-  );
+  const steps = [
+    ['번호 받기', '유형과 기관을 고르면 바로 할당됩니다.'],
+    ['템플릿에 작성하기', '번호가 적힌 hwpx를 받아 한글에서 씁니다.'],
+    ['내 문서에서 올리기', '관리자가 승인하면 문서 대장에 반영됩니다.'],
+  ];
+
+  show(el('div', { className: 'columns' },
+    el('div', {}, result,
+      el('div', { className: 'panel' }, el('form', { onsubmit: submit },
+        el('div', { className: 'pair' }, el('label', {}, '문서 유형', type), el('label', {}, '기관', org)),
+        el('label', {}, '문서명', title),
+        el('div', { className: 'pair' },
+          el('label', {}, '작성자', author, el('span', { className: 'hint' }, '템플릿의 작성 칸에 적힙니다. 서버로 보내지 않습니다.')),
+          el('label', {}, '배포 범위', scope)),
+        el('div', {}, button)), note)),
+    el('aside', {},
+      el('section', { className: 'panel' }, el('h3', {}, '진행 순서'),
+        el('ol', { className: 'steps' }, steps.map(([name, text]) => el('li', {}, el('b', {}, name), el('span', {}, text))))),
+      el('details', { className: 'panel' }, el('summary', {}, '번호 없이 빈 템플릿만 받기'), el('ul', { className: 'templates' }, blanks), blankNote))));
 }
 
 async function mineView() {
   const docs = await getJson('/api/documents');
   if (location.hash !== '#mine') return;
   show(
-    el('h2', {}, '내 문서'),
-    el('p', { className: 'hint' }, '제조 데이터, 개인정보, 계정 정보가 든 파일은 올리지 마세요. 반려된 파일도 저장소를 읽는 사람에게 보입니다.'),
-    el('div', { style: 'height:1rem' }),
-    ...(docs.length ? docs.map(docCard) : [el('p', {}, '할당받은 문서번호가 없습니다. ', el('a', { href: '#new' }, '새 문서'), '에서 번호를 받아 주세요.')]),
+    el('p', { className: 'warning' }, '제조 데이터, 개인정보, 계정 정보가 든 파일은 올리지 마세요. 반려된 파일도 저장소를 읽는 사람에게 보입니다.'),
+    ...(docs.length ? docs.map(docCard) : [el('div', { className: 'panel' }, '할당받은 문서번호가 없습니다. ', el('a', { href: '#new' }, '새 문서'), '에서 번호를 받아 주세요.')]),
   );
+}
+
+/** How far a document has come: number, review, accepted, registered. */
+function track(state) {
+  const at = { reserved: 0, waiting: 1, rejected: 1, accepted: 2, registered: 3 }[state];
+  const names = ['할당', state === 'rejected' ? '반려' : '승인 대기', '반영', '공식 등록'];
+  return el('ol', { className: `track ${state}`, ariaLabel: '진행 단계' }, names.map((name, i) => el('li', {
+    className: i < at ? 'done' : i === at ? 'now' : '', ...(i === at && { 'aria-current': 'step' }),
+  }, name)));
 }
 
 function docCard(doc) {
   const note = message();
   const numbered = doc.state !== 'cancelled';
   const parts = [
-    el('div', { className: 'top' }, el('span', { className: 'id' }, doc.docid),
+    el('div', { className: 'top' },
+      el('div', {}, el('div', { className: 'name' }, doc.title), el('div', { className: 'id' }, doc.docid)),
       el('span', { className: `state ${doc.state}` }, STATES[doc.state], doc.version ? ` ${doc.version}` : '')),
-    el('div', {}, doc.title),
+    numbered && track(doc.state),
   ];
   if (doc.reason !== undefined) parts.push(message(`반려 사유: ${doc.reason || '적힌 사유가 없습니다. 관리자에게 확인해 주세요'}`, 'bad'));
   if (doc.url) parts.push(el('a', { href: doc.url, target: '_blank', rel: 'noopener' }, 'GitHub에서 보기'));
-  if (numbered) parts.push(dropZone(doc, note));
+  if (numbered) {
+    const zone = dropZone(doc, note);
+    parts.push(['reserved', 'rejected'].includes(doc.state) ? zone : el('details', {}, el('summary', {}, '고친 파일 올리기'), zone));
+  }
   if (doc.state === 'reserved') parts.push(templateForm(doc));
   return el('section', { className: 'panel doc' }, ...parts, note);
 }
@@ -201,8 +252,8 @@ function templateForm(doc) {
       return downloadStamped({ ...doc, author: author.value.trim(), scope: scope.value });
     });
   };
-  return el('details', { style: 'margin-top:.75rem' }, el('summary', {}, '번호가 적힌 템플릿 받기'),
-    el('form', { onsubmit: submit, style: 'margin-top:.75rem' }, el('label', {}, '작성자', author), el('label', {}, '배포 범위', scope), el('div', {}, button)), note);
+  return el('details', {}, el('summary', {}, '번호가 적힌 템플릿 받기'),
+    el('form', { onsubmit: submit }, el('div', { className: 'pair' }, el('label', {}, '작성자', author), el('label', {}, '배포 범위', scope)), el('div', {}, button)), note);
 }
 
 function dropZone(doc, note) {
@@ -232,12 +283,14 @@ async function registerView() {
   const docs = await getJson('/api/register');
   if (location.hash !== '#register') return;
   const note = message();
-  const body = el('tbody');
+  const rows = el('tbody');
+  const count = el('span', { className: 'hint', role: 'status' });
   const search = el('input', { type: 'search', placeholder: '문서번호, 문서명, 기관으로 찾기', ariaLabel: '문서 찾기', oninput: () => fill() });
   const fill = () => {
     const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
     const hits = docs.filter((d) => words.every((w) => `${d.docid} ${d.title} ${d.type} ${d.org}`.toLowerCase().includes(w)));
-    body.replaceChildren(...(hits.length ? hits.map(row) : [el('tr', {}, el('td', { colSpan: 6 }, '찾는 문서가 없습니다'))]));
+    count.textContent = `${hits.length}건`;
+    rows.replaceChildren(...(hits.length ? hits.map(row) : [el('tr', {}, el('td', { colSpan: 6 }, '찾는 문서가 없습니다'))]));
   };
   const row = (d) => {
     const get = el('button', { className: 'quiet', ariaLabel: `${d.docid} 내려받기`, onclick: () => run(get, note, async () => {
@@ -245,17 +298,26 @@ async function registerView() {
       save(f.name, f.bytes);
       return `${d.docid} 파일을 내려받았습니다`;
     }) }, '내려받기');
-    return el('tr', {}, el('td', { className: 'fixed' }, d.docid), el('td', {}, d.title), el('td', {}, d.org),
-      el('td', { className: 'fixed' }, `${d.version} ${d.registered ? '공식 등록' : d.status}`), el('td', { className: 'fixed' }, d.updated), el('td', { className: 'fixed' }, get));
+    return el('tr', {},
+      el('td', {}, el('div', { className: 'name' }, d.title), el('div', { className: 'id' }, d.docid)),
+      el('td', { 'data-label': '기관' }, d.org),
+      el('td', { className: 'fixed', 'data-label': '버전' }, d.version),
+      el('td', { className: 'fixed', 'data-label': '상태' }, el('span', { className: `state ${d.registered ? 'registered' : ''}` }, d.registered ? '공식 등록' : d.status)),
+      el('td', { className: 'fixed', 'data-label': '갱신일' }, d.updated), el('td', { className: 'fixed' }, get));
   };
   fill();
-  show(el('h2', {}, '문서 대장'), search, note, el('div', { className: 'table' }, el('table', {},
-    el('thead', {}, el('tr', {}, ['문서번호', '문서명', '기관', '버전과 상태', '갱신일', ''].map((h) => el('th', {}, h)))), body)));
+  show(el('div', { className: 'panel' }, el('div', { className: 'find' }, search, count), note, el('div', { className: 'table' }, el('table', {},
+    el('thead', {}, el('tr', {}, ['문서', '기관', '버전', '상태', '갱신일', ''].map((h) => el('th', {}, h)))), rows))));
 }
 
 // ---------------------------------------------------------------- start
 
-const VIEWS = { '#new': newView, '#mine': mineView, '#register': registerView };
+const VIEWS = {
+  '#new': [newView, '새 문서', '문서번호를 받고, 번호가 적힌 템플릿을 내려받습니다.'],
+  '#mine': [mineView, '내 문서', '받은 번호로 문서를 올리고 승인 상태를 확인합니다.'],
+  '#register': [registerView, '문서 대장', '승인되어 저장소에 반영된 문서입니다.'],
+  '#about': [aboutView, '과제 안내', 'AEGIS-RM이 하는 일과 참여기관입니다.'],
+};
 
 async function render() {
   if (!me) return;
@@ -264,8 +326,10 @@ async function render() {
     if (a.hash === location.hash) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
-  show(el('p', {}, '불러오고 있습니다'));
-  await guard(VIEWS[location.hash]);
+  const [view, title, lead] = VIEWS[location.hash];
+  frame(title, lead);
+  show(el('div', { className: 'panel' }, '불러오고 있습니다'));
+  await guard(view);
 }
 
 async function guard(task) {
@@ -274,7 +338,7 @@ async function guard(task) {
   } catch (e) {
     if (!e.code) console.error(e);
     if (!signedIn()) return showLogin(e.message);
-    show(message(e.message, 'bad'), el('button', { className: 'quiet', onclick: () => location.reload() }, '다시 시도'));
+    show(el('div', { className: 'panel' }, message(e.message, 'bad'), el('div', { className: 'actions' }, el('button', { className: 'quiet', onclick: () => location.reload() }, '다시 시도'))));
   }
 }
 

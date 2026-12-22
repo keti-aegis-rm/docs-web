@@ -13,6 +13,7 @@
     "measure": "node dev/measure-cpu.mjs"
   },
   "devDependencies": {
+    "pretendard": "1.3.9",
     "wrangler": "4.176.2",
     "ws": "8.23.1"
   }

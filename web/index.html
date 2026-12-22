@@ -3,23 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src __API_ORIGIN__; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src __API_ORIGIN__; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="api-origin" content="__API_ORIGIN__">
 <title>AEGIS-RM 문서 관리</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="logos/aegis-rm-icon.png">
+<meta name="theme-color" content="#1b4468">
+<link rel="stylesheet" href="fonts/pretendard.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <header>
-  <h1>AEGIS-RM 문서 관리</h1>
+  <h1><img src="logos/aegis-rm-icon.png" alt="" width="36" height="38">AEGIS-RM 문서 관리</h1>
   <nav id="nav" hidden>
     <a href="#new">새 문서</a>
     <a href="#mine">내 문서</a>
     <a href="#register">문서 대장</a>
+    <a href="#about">과제 안내</a>
   </nav>
-  <div id="account" hidden><span id="login"></span> <button id="logout" class="quiet">로그아웃</button></div>
+  <div id="account" hidden><span id="login"></span> <button id="logout">로그아웃</button></div>
 </header>
 <main id="main" aria-live="polite"></main>
 <noscript>이 화면은 JavaScript가 필요합니다.</noscript>

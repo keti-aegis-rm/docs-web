@@ -27,7 +27,7 @@ const listen = (port, handler) => new Promise((resolve, reject) => {
   }).once('error', reject).listen(port, 'localhost', resolve);
 });
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 
 export async function start(over = {}) {
   const app = makeApp();
