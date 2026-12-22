@@ -59,7 +59,8 @@ export class GitHub {
   async textWithSha(path) {
     const file = await this.json('GET', `${this.repo}/contents/${encodePath(path)}`);
     const bytes = Uint8Array.from(atob(file.content.replace(/\s/g, '')), (c) => c.charCodeAt(0));
-    return { text: new TextDecoder().decode(bytes), sha: file.sha };
+    // The byte order mark is kept, so that writing the text back does not drop it.
+    return { text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes), sha: file.sha };
   }
 }
 

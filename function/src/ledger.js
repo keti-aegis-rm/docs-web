@@ -8,26 +8,30 @@ export const CANCELLED = '취소';
 
 /** Parses the ledger. A broken ledger is an error, because numbering without it could reuse a number. */
 export function parseLedger(text) {
-  const records = parseCsv(text.replace(/^\uFEFF/, ''));
-  if (records.shift()?.join(',') !== FIELDS) throw new Error('numbers.csv: unexpected header');
-  return records.map((r, i) => {
-    if (r.length !== 6) throw new Error(`numbers.csv: wrong number of columns in row ${i + 1}`);
-    const [docid, title, org, requestedBy, requestedOn, status] = r;
-    return { docid, title, org, requestedBy, requestedOn, status };
+  const records = parseCsv(text);
+  if (records.shift()?.cells.join(',') !== FIELDS) throw new Error('numbers.csv: unexpected header');
+  return records.map(({ cells, start, end }, i) => {
+    if (cells.length !== 6) throw new Error(`numbers.csv: wrong number of columns in row ${i + 1}`);
+    const [docid, title, org, requestedBy, requestedOn, status] = cells;
+    return { docid, title, org, requestedBy, requestedOn, status, start, end };
   });
 }
+
+/** Splits the text into rows. `start` and `end` say where a row is in the text, without its line ending. */
 
 function parseCsv(text) {
   const rows = [];
   const cell = /(?:"((?:[^"]|"")*)"|([^",\r\n]*))(,|\r?\n|$)/y;
-  let row = [];
+  cell.lastIndex = text.startsWith('\uFEFF') ? 1 : 0;
+  let row = [], start = cell.lastIndex;
   while (cell.lastIndex < text.length || row.length) {
     const m = cell.exec(text);
     if (!m) throw new Error('numbers.csv: cannot be parsed');
     row.push(m[1] !== undefined ? m[1].replace(/""/g, '"') : m[2]);
     if (m[3] !== ',') {
-      if (row.length > 1 || row[0]) rows.push(row);
+      if (row.length > 1 || row[0]) rows.push({ cells: row, start, end: cell.lastIndex - m[3].length });
       row = [];
+      start = cell.lastIndex;
       if (!m[3]) break;
     }
   }
@@ -36,10 +40,16 @@ function parseCsv(text) {
 
 const quote = (s) => (/[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
+const line = (r) => [r.docid, r.title, r.org, r.requestedBy, r.requestedOn, r.status].map(quote).join(',');
+
 /** Adds a row at the end and leaves every other byte as it was. */
-export function appendRow(text, { docid, title, org, requestedBy, requestedOn }) {
-  const row = [docid, title, org, requestedBy, requestedOn, RESERVED].map(quote).join(',');
-  return `${text}${text.endsWith('\n') ? '' : '\n'}${row}\n`;
+export function appendRow(text, row) {
+  return `${text}${text.endsWith('\n') ? '' : '\n'}${line({ ...row, status: RESERVED })}\n`;
+}
+
+/** Changes fields of a row from parseLedger(text) and leaves every other row as it was. */
+export function changeRow(text, row, fields) {
+  return text.slice(0, row.start) + line({ ...row, ...fields }) + text.slice(row.end);
 }
 
 /** The highest number in use for the prefix plus one. */

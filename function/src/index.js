@@ -11,7 +11,7 @@
 // the page can send it but cannot read the GitHub token in it.
 
 import { GitHub, HttpError, exchangeCode, revokeToken } from './github.js';
-import { getCodes, isAdmin, listMine, listRegister, openDocument, openTemplate, reserveNumber, upload } from './documents.js';
+import { getCodes, isAdmin, listMine, listRegister, openDocument, openTemplate, reserveNumber, takeNumber, upload } from './documents.js';
 import { open, randomId, seal, sha256 } from './seal.js';
 
 const LOGIN_SECONDS = 600;
@@ -76,8 +76,9 @@ async function route(request, env, url) {
     const answer = await reserveNumber(ctx, await readJson(request));
     return Response.json(answer, { status: answer.docid ? 201 : 200 });
   }
-  const [, kind, id] = /^\/api\/(templates|documents)\/([A-Z0-9-]+)$/.exec(url.pathname) ?? [];
-  if (kind && request.method === 'GET') return download(await (kind === 'templates' ? openTemplate : openDocument)(ctx, id));
+  const [, kind, id] = /^\/api\/(templates|documents|numbers)\/([A-Z0-9-]+)$/.exec(url.pathname) ?? [];
+  if (kind === 'numbers' && request.method === 'POST') return Response.json(await takeNumber(ctx, id));
+  if (kind && kind !== 'numbers' && request.method === 'GET') return download(await (kind === 'templates' ? openTemplate : openDocument)(ctx, id));
   if (kind === 'documents' && request.method === 'PUT') return Response.json(await upload(ctx, id, await readFile(request, env)), { status: 201 });
   throw new HttpError(404, '없는 주소입니다', 'not_found');
 }

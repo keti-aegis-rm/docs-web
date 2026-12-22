@@ -8,7 +8,7 @@ The documents stay in a separate private repository. This public repository hold
 
 | Part | State |
 |---|---|
-| Sign-in, access check, number assignment, template download, upload as a pull request | works on a local machine against a fake GitHub |
+| Sign-in, access check, number assignment, taking over a planned number, template download, upload as a pull request | works on a local machine against a fake GitHub |
 | Run against a real GitHub App and a private test repository | not done, waits for the GitHub App |
 | Administrator screen (approve, reject, register) | not started |
 | Deployment | not started |
@@ -32,6 +32,8 @@ All project pages of one GitHub organization share an origin and therefore `sess
 ### Numbers
 
 A request gets its number at once; only uploaded documents need approval. When the same type and organization already has reserved numbers that no document uses yet, the page shows them first and asks before it issues another one.
+
+A planned number that has no requester can be taken over from that list. The function fills in the requester and the date in that row and changes nothing else. It refuses a number that has a requester, is used or cancelled, or is already in the register, and it checks this again whenever the ledger changed in between. Only the administrator can undo it, for now by editing `numbers.csv`.
 
 The next number is the highest one of the same type and organization plus one. The function adds the row at the end of `numbers.csv` and names the `sha` of the ledger it read. When someone else was faster GitHub answers 409, and the function reads the ledger again and works out a new number.
 

@@ -3,7 +3,7 @@
 import { Buffer } from 'node:buffer';
 import { HwpxError, compareVersions, documentPath, parseInfo, readInfo, validate } from '../../web/lib/hwpx.js';
 import { HttpError, appClient, encodePath } from './github.js';
-import { CANCELLED, RESERVED, appendRow, nextNumber, parseCodes, parseLedger } from './ledger.js';
+import { CANCELLED, RESERVED, appendRow, changeRow, nextNumber, parseCodes, parseLedger } from './ledger.js';
 
 const LEDGER = 'numbers.csv';
 const ATTEMPTS = 6;
@@ -46,6 +46,30 @@ function checkTitle(value) {
 }
 
 /**
+ * Changes the ledger. `decide` gets the current text and returns {answer} to stop, or
+ * {answer, text, message} to write the new text. GitHub answers 409 when the file changed after
+ * it was read; `decide` then runs again on the new text, so its checks always hold for what is written.
+ */
+async function changeLedger(env, decide) {
+  const app = await appClient(env);
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (attempt) await new Promise((r) => setTimeout(r, 100 * attempt + Math.random() * 200));
+    const { text, sha } = await app.textWithSha(LEDGER);
+    const change = await decide(text);
+    if (change.text === undefined) return change.answer;
+    const res = await app.request('PUT', `${app.repo}/contents/${LEDGER}`, {
+      allow: [409],
+      body: { message: change.message, content: Buffer.from(change.text).toString('base64'), sha, branch: env.DOCS_BRANCH },
+    });
+    await res.body?.cancel();
+    if (res.ok) return change.answer;
+  }
+  throw new HttpError(409, '여러 사람이 동시에 신청하고 있습니다. 잠시 뒤 다시 해 주세요', 'busy');
+}
+
+const registeredIds = async (user) => new Set((await getRegister(user)).map((d) => d.docid));
+
+/**
  * Issues the next number at once. When the same type and organization already has numbers that
  * are reserved but not used, the first call lists them instead, so that a planned document does
  * not get a second number. The call with `confirmed` issues the number.
@@ -56,30 +80,38 @@ export async function reserveNumber({ env, user, login }, input) {
   if (!Object.hasOwn(orgs, input?.org)) throw new HttpError(400, '기관을 골라 주세요', 'bad_org');
   const request = { title: checkTitle(input.title), org: input.org, requestedBy: login, requestedOn: today() };
   const series = `${prefix}-${input.type}-${input.org}`;
-  const registered = (await getRegister(user)).map((d) => d.docid);
-  const app = await appClient(env);
-  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    if (attempt) await new Promise((r) => setTimeout(r, 100 * attempt + Math.random() * 200));
-    const { text, sha } = await app.textWithSha(LEDGER);
+  const registered = await registeredIds(user);
+  return changeLedger(env, (text) => {
     const ledger = parseLedger(text);
-    const reserved = ledger.filter((r) => r.status === RESERVED && r.docid.startsWith(`${series}-`));
+    // A row can still say reserved after its document was merged, so the register decides too.
+    const reserved = ledger.filter((r) => r.status === RESERVED && r.docid.startsWith(`${series}-`) && !registered.has(r.docid));
     if (reserved.length && input.confirmed !== true) {
-      return { reserved: reserved.map(({ docid, title, requestedBy }) => ({ docid, title, requestedBy })) };
+      return { answer: { reserved: reserved.map(({ docid, title, requestedBy }) => ({ docid, title, requestedBy })) } };
     }
     const docid = nextNumber(series, [...ledger.map((r) => r.docid), ...registered]);
-    // GitHub answers 409 when the file changed after it was read. The number is then worked out again.
-    const res = await app.request('PUT', `${app.repo}/contents/${LEDGER}`, {
-      allow: [409],
-      body: {
-        message: `docs(numbers): reserve ${docid} (${login}) [skip ci]`,
-        content: Buffer.from(appendRow(text, { docid, ...request })).toString('base64'),
-        sha, branch: env.DOCS_BRANCH,
-      },
-    });
-    await res.body?.cancel();
-    if (res.ok) return { docid, title: request.title, org: request.org };
-  }
-  throw new HttpError(409, '여러 사람이 동시에 신청하고 있습니다. 잠시 뒤 다시 해 주세요', 'busy');
+    return {
+      answer: { docid, title: request.title, org: request.org },
+      text: appendRow(text, { docid, ...request }),
+      message: `docs(numbers): reserve ${docid} (${login}) [skip ci]`,
+    };
+  });
+}
+
+/** Gives a planned number that has no requester yet to the user. */
+export async function takeNumber({ env, user, login }, docid) {
+  return changeLedger(env, async (text) => {
+    const row = parseLedger(text).find((r) => r.docid === docid);
+    if (!row) throw new HttpError(404, '할당된 문서번호가 아닙니다', 'no_number');
+    if (row.requestedBy) throw new HttpError(409, '이미 신청자가 있는 번호입니다. 문서번호 받기를 다시 눌러 목록을 확인해 주세요', 'not_free');
+    if (row.status !== RESERVED || (await registeredIds(user)).has(docid)) {
+      throw new HttpError(409, '이미 쓰였거나 취소된 번호입니다. 문서번호 받기를 다시 눌러 목록을 확인해 주세요', 'not_free');
+    }
+    return {
+      answer: { docid, title: row.title, org: row.org },
+      text: changeRow(text, row, { requestedBy: login, requestedOn: today() }),
+      message: `docs(numbers): assign planned ${docid} (${login}) [skip ci]`,
+    };
+  });
 }
 
 // ---------------------------------------------------------------- lists

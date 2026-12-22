@@ -88,15 +88,12 @@ function newView() {
     localStorage.setItem(AUTHOR, author.value.trim());
     const res = await call('POST', '/api/numbers', JSON.stringify({ type: type.value, org: org.value, title: title.value, confirmed }));
     const answer = await res.json();
-    if (answer.reserved) {
-      const more = el('button', { type: 'button', onclick: () => request(more, true) }, '새 번호 받기');
-      result.replaceChildren(el('div', { className: 'panel' },
-        el('p', { className: 'first' }, '같은 유형과 기관에 할당만 되고 아직 쓰지 않은 번호가 있습니다. 쓰려는 문서가 이 가운데 있으면 새 번호를 받지 말고, 본인 번호는 내 문서에서 쓰고 다른 번호는 관리자에게 알려 주세요.'),
-        el('ul', {}, answer.reserved.map((r) => el('li', {}, `${r.docid} ${r.title}${r.requestedBy ? ` (${r.requestedBy})` : ''}`))),
-        el('div', { className: 'actions' }, more)));
-      result.scrollIntoView({ block: 'nearest' });
-      return '아직 번호를 할당하지 않았습니다. 위의 목록을 확인해 주세요';
-    }
+    if (!answer.reserved) return showNumber(answer);
+    showReserved(answer.reserved);
+    return '아직 번호를 할당하지 않았습니다. 위의 목록을 확인해 주세요';
+  });
+
+  const showNumber = (answer) => {
     const made = { ...answer, author: author.value.trim(), scope: scope.value };
     title.value = '';
     const done = message();
@@ -104,7 +101,37 @@ function newView() {
     result.replaceChildren(el('div', { className: 'panel' },
       el('div', { className: 'number' }, made.docid), el('div', {}, made.title), el('div', { className: 'actions' }, get), done));
     return '문서번호를 할당했습니다';
-  });
+  };
+
+  const showReserved = (rows) => {
+    const more = el('button', { type: 'button', onclick: () => request(more, true) }, '새 번호 받기');
+    result.replaceChildren(el('div', { className: 'panel' },
+      el('p', { className: 'first' }, '같은 유형과 기관에 할당만 되고 아직 쓰지 않은 번호가 있습니다. 쓰려는 문서가 이 가운데 있으면 새 번호를 받지 마세요. 신청자가 없는 번호는 여기서 가져갈 수 있고, 본인 번호는 내 문서에 있습니다.'),
+      el('ul', { className: 'reserved' }, rows.map((r) => el('li', {},
+        el('span', {}, `${r.docid} ${r.title}${r.requestedBy ? ` (${r.requestedBy})` : ''}`),
+        r.requestedBy ? null : el('button', { type: 'button', className: 'quiet', ariaLabel: `${r.docid} 이 번호 쓰기`, onclick: () => confirmTake(r, rows) }, '이 번호 쓰기')))),
+      el('div', { className: 'actions' }, more)));
+    result.scrollIntoView({ block: 'nearest' });
+  };
+
+  const confirmTake = (row, rows) => {
+    note.textContent = '';
+    const take = el('button', { type: 'button', onclick: () => run(take, note, async () => {
+      try {
+        return showNumber(await (await call('POST', `/api/numbers/${row.docid}`)).json());
+      } catch (e) {
+        if (e.code === 'not_free') result.replaceChildren(); // the list on screen is out of date
+        throw e;
+      }
+    }) }, '이 번호로 받기');
+    result.replaceChildren(el('div', { className: 'panel' },
+      el('p', { className: 'first' }, '이 예정 번호를 본인 번호로 받을까요? 잘못 가져간 번호는 관리자만 되돌릴 수 있습니다.'),
+      el('div', { className: 'number' }, row.docid),
+      el('div', {}, `기관: ${me.orgs[org.value]}`),
+      el('div', {}, `문서명: ${row.title}`),
+      el('div', { className: 'actions' }, take, el('button', { type: 'button', className: 'quiet', onclick: () => showReserved(rows) }, '목록으로'))));
+    take.focus();
+  };
   const submit = (event) => {
     event.preventDefault();
     request(button, false);
