@@ -67,7 +67,7 @@ test('a member who loses access is shut out on the next call', async () => {
   const as = await signIn('member');
   assert.equal((await as('GET', '/api/me')).status, 200);
   delete gh.members.member;
-  for (const [method, path] of [['GET', '/api/me'], ['GET', '/api/register'], ['GET', '/api/documents'], ['GET', '/api/templates/AAA'], ['POST', '/api/numbers']]) {
+  for (const [method, path] of [['GET', '/api/me'], ['GET', '/api/register'], ['GET', '/api/documents'], ['GET', '/api/templates/AAA'], ['POST', '/api/numbers'], ['POST', '/api/numbers/DEMO-BBB-ORGA-001']]) {
     const res = await as(method, path, method === 'POST' ? '{}' : undefined);
     assert.equal(res.status, 403, path);
     assert.equal(res.body.code, 'no_access');
@@ -168,6 +168,86 @@ test('reserved numbers are shown before a new one is issued', async () => {
   assert.equal(gh.read('numbers.csv').toString(), before);
   assert.equal((await reserve(as)).body.docid, 'DEMO-AAA-ORGA-006');
   assert.equal((await reserve(as, { type: 'CCC', confirmed: undefined })).body.docid, 'DEMO-CCC-ORGA-001'); // nothing reserved there
+});
+
+/** Changes the ledger or the register behind the function's back, as another writer would. */
+const put = (path, text) => gh.files('main').set(path, gh.blob(Buffer.from(text)));
+const ledger = () => gh.read('numbers.csv').toString();
+const take = (as, docid) => as('POST', `/api/numbers/${docid}`);
+const register = (docid) => put('register.json', JSON.stringify([...JSON.parse(gh.read('register.json')), { docid }]));
+
+test('a planned number without a requester can be taken, and only its row changes', async () => {
+  const as = await signIn('member');
+  const id = 'DEMO-BBB-ORGA-001';
+  const before = ledger();
+  const res = await take(as, id);
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body, { docid: id, title: '예정 문서, 하나', org: 'ORGA' });
+  const date = /,member,(\d{4}-\d\d-\d\d),할당\n/.exec(ledger().slice(before.indexOf(id)))[1];
+  assert.equal(ledger(), before.replace(`${id},"예정 문서, 하나",ORGA,,,할당`, `${id},"예정 문서, 하나",ORGA,member,${date},할당`));
+  assert.equal((await as('GET', '/api/documents')).body.find((d) => d.docid === id).state, 'reserved');
+  assert.equal((await as('PUT', `/api/documents/${id}`, await fileFor(id))).status, 201);
+});
+
+test('taking a number keeps the byte order mark and line endings of the other rows', async () => {
+  const as = await signIn('member');
+  const before = `\uFEFF${ledger().replace(/\n/g, '\r\n')}`;
+  put('numbers.csv', before);
+  assert.equal((await take(as, 'DEMO-BBB-ORGA-002')).status, 200);
+  const [a, b] = [before.split('\r\n'), ledger().split('\r\n')];
+  assert.equal(b.length, a.length);
+  assert.deepEqual(b.filter((l, i) => l !== a[i]).map((l) => l.slice(0, 17)), ['DEMO-BBB-ORGA-002']);
+});
+
+test('only one of two people who take a number at the same time gets it', async () => {
+  const people = [await signIn('member'), await signIn('other')];
+  // Holds the first write until the second is there too, so that both have read the free row.
+  let waiting = 0, release;
+  const both = new Promise((resolve) => { release = resolve; });
+  gh.beforeWrite = () => { if (++waiting === 2) release(); return both; };
+  const got = await Promise.all(people.map((as) => take(as, 'DEMO-BBB-ORGA-001')));
+  assert.equal(waiting, 2);
+  assert.deepEqual(got.map((r) => r.status).sort(), [200, 409]);
+  assert.equal(got.find((r) => r.status === 409).body.code, 'not_free');
+  const winner = got[0].status === 200 ? 'member' : 'other';
+  assert.match(ledger(), new RegExp(`DEMO-BBB-ORGA-001,"예정 문서, 하나",ORGA,${winner},`));
+});
+
+test('an unrelated change to the ledger does not stop a taker or get lost', async () => {
+  const as = await signIn('member');
+  gh.beforeWrite = () => { gh.beforeWrite = null; put('numbers.csv', `${ledger()}DEMO-CCC-ORGA-001,x,ORGA,other,2026-01-01,할당\n`); };
+  assert.equal((await take(as, 'DEMO-BBB-ORGA-001')).status, 200);
+  assert.match(ledger(), /DEMO-BBB-ORGA-001,.*,member,/);
+  assert.match(ledger(), /DEMO-CCC-ORGA-001,x,ORGA,other/);
+});
+
+test('a number that is registered while it is being taken is refused', async () => {
+  const as = await signIn('member');
+  gh.beforeWrite = () => { gh.beforeWrite = null; register('DEMO-BBB-ORGA-001'); put('numbers.csv', `${ledger()}DEMO-CCC-ORGA-001,x,ORGA,other,2026-01-01,할당\n`); };
+  assert.equal((await take(as, 'DEMO-BBB-ORGA-001')).body.code, 'not_free');
+  assert.doesNotMatch(ledger(), /DEMO-BBB-ORGA-001,.*,member,/);
+});
+
+test('numbers that are not free cannot be taken', async () => {
+  const as = await signIn('member');
+  register('DEMO-BBB-ORGA-002');
+  const before = ledger();
+  for (const [n, status, code] of [['003', 409, 'not_free'], ['004', 409, 'not_free'], ['005', 409, 'not_free'], ['002', 409, 'not_free'], ['099', 404, 'no_number']]) {
+    const res = await take(as, `DEMO-BBB-ORGA-${n}`);
+    assert.equal(res.status, status, n);
+    assert.equal(res.body.code, code, n);
+  }
+  assert.equal((await call('/api/numbers/DEMO-BBB-ORGA-001', { method: 'POST' })).status, 401);
+  assert.equal(ledger(), before);
+});
+
+test('a registered number is not listed as unused', async () => {
+  const as = await signIn('member');
+  const ids = async () => (await reserve(as, { type: 'BBB', confirmed: undefined })).body.reserved.map((r) => r.docid.slice(-3));
+  assert.deepEqual(await ids(), ['001', '002', '003']);
+  register('DEMO-BBB-ORGA-002');
+  assert.deepEqual(await ids(), ['001', '003']);
+  assert.equal((await reserve(as, { type: 'BBB' })).body.docid, 'DEMO-BBB-ORGA-006');
 });
 
 // ---------------------------------------------------------------- downloads and lists

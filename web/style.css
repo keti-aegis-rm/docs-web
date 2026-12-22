@@ -39,6 +39,8 @@ label { display: grid; gap: .25rem; font-weight: 600; }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
 
 .first { margin-top: 0; }
+.reserved { list-style: none; padding: 0; margin: 0; }
+.reserved li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .doc .top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem 1rem; }
 .doc .id { font-weight: 700; }
 .state { font-size: .9rem; color: var(--soft); }

@@ -14,6 +14,11 @@ DEMO-AAA-ORGA-001,첫 문서,ORGA,,,사용
 DEMO-AAA-ORGA-004,"쉼표, 그리고 ""따옴표""",ORGA,member,2026-01-02,할당
 DEMO-AAA-ORGA-005,취소한 문서,ORGA,member,2026-01-03,취소
 DEMO-BBB-ORG-B-001,다른 사람 문서,ORG-B,other,2026-01-04,할당
+DEMO-BBB-ORGA-001,"예정 문서, 하나",ORGA,,,할당
+DEMO-BBB-ORGA-002,예정 문서 둘,ORGA,,,할당
+DEMO-BBB-ORGA-003,신청한 문서,ORGA,other,2026-01-05,할당
+DEMO-BBB-ORGA-004,취소한 예정 문서,ORGA,,,취소
+DEMO-BBB-ORGA-005,쓰고 있는 문서,ORGA,,,사용
 `;
 
 export const REGISTER = JSON.stringify([{
