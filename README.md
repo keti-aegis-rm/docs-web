@@ -1,41 +1,54 @@
 # docs-web
 
-Web UI for a GitHub-hosted document repository: sign in with GitHub, reserve a document number, download a template with the number filled in, and upload a document for review.
+Web page for a GitHub-hosted document repository: reserve a document number, download a template with the number filled in, upload a document for review, and approve or reject uploads.
 
-The documents stay in a separate private repository. This public repository holds only the code.
+The documents stay in a separate private repository. This public repository holds only the page. It uses GitHub and nothing else: no server, no outside service, no paid plan.
 
 ## Status
 
 | Part | State |
 |---|---|
-| Sign-in, access check, number assignment, taking over a planned number, template download, upload as a pull request | works on a local machine against a fake GitHub |
-| Run against a real GitHub App and a private test repository | not done, waits for the GitHub App |
-| Administrator screen (approve, reject, register) | not started |
-| Deployment | not started |
+| Token sign-in, numbers, templates, upload, my documents, register, approval | works on a local machine against a fake GitHub |
+| Run against the real GitHub with a private test repository | not done for this version |
+| Publication on GitHub Pages | prepared, not started |
+| Official registration of a document | done on GitHub with a release, not in the page |
 
 ## How it works
 
 ```
-browser - page (web/, GitHub Pages) - function (function/, Cloudflare Workers) - GitHub App - documents repository
+browser - page (web/, GitHub Pages) - api.github.com - documents repository
 ```
 
-- **Page**: plain HTML and JavaScript without a library. The build only copies files. It fills in the template and checks a file before upload in the browser.
-- **Function**: keeps the GitHub App's secrets, checks on every call that the signed-in account can read the documents repository, and writes with the App's token. Users need only read access. It stores nothing.
-- **Documents repository**: holds the number ledger (`numbers.csv`), the register, the templates and the documents. An upload is a pull request on the branch `upload/{number}-{version}`.
+- **Page**: plain HTML and JavaScript without a library. The build only copies files. The page calls GitHub's API directly with the user's own token, so every change on GitHub carries the user's name.
+- **Documents repository**: holds the number ledger (`numbers.csv`), the register, the templates and the documents. An upload is a pull request on the branch `upload/{number}-{version}`. The workflows there check it and update the register after it is merged.
 
-### Sign-in state
+`web/config.js` names the repository, the administrators and the size limit.
 
-The page and the function are on different sites, so browsers may block the function's cookies on calls from the page. The page therefore keeps the session in `sessionStorage` and sends it in the `Authorization` header. The session is encrypted, so the page cannot read the GitHub token in it, and it ends with the tab or after 8 hours. After GitHub sends the user back, the function passes the page a one-minute grant that works only together with a random value kept in the tab that started the sign-in. The comment at the top of `function/src/index.js` lists the steps.
+### Sign-in with a token
 
-All project pages of one GitHub organization share an origin and therefore `sessionStorage`. Only people who are trusted with this page should be able to publish Pages in the same organization.
+GitHub's usual sign-in button needs a server that keeps a secret. Without one, each user makes a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) once a year and enters it in the page. The first screen has a link that fills in the name, the organization, 366 days, and read and write access for Contents and Pull requests. The user has to choose the repository, because a link cannot, and GitHub starts with "All repositories". The page points it out when a token opens other private repositories too.
+
+- Only members of the organization can use such a token. It does not work for outside collaborators.
+- Classic tokens are refused before they are sent anywhere, because they open every repository of the user.
+- The token is kept in `localStorage`, or in `sessionStorage` when the user turns off "이 브라우저에 기억하기". Signing out deletes it from the browser. To end a token itself, delete it in the GitHub settings.
+- The content security policy lets the page connect to `https://api.github.com` only.
+- All project pages of one GitHub organization share an origin and therefore this storage. Only people who are trusted with this page should be able to publish Pages in the same organization.
+
+### What the page cannot enforce
+
+GitHub decides what a token may do. That users take only their own numbers and that only the administrator approves are rules of the page. A member with write access could go around them on GitHub.
 
 ### Numbers
 
 A request gets its number at once; only uploaded documents need approval. When the same type and organization already has reserved numbers that no document uses yet, the page shows them first and asks before it issues another one.
 
-A planned number that has no requester can be taken over from that list. The function fills in the requester and the date in that row and changes nothing else. It refuses a number that has a requester, is used or cancelled, or is already in the register, and it checks this again whenever the ledger changed in between. Only the administrator can undo it, for now by editing `numbers.csv`.
+A planned number that has no requester can be taken over from that list. The page fills in the requester and the date in that row and changes nothing else. It refuses a number that has a requester, is used or cancelled, or is already in the register, and it checks this again whenever the ledger changed in between. Only the administrator can undo it, by editing `numbers.csv`.
 
-The next number is the highest one of the same type and organization plus one. The function adds the row at the end of `numbers.csv` and names the `sha` of the ledger it read. When someone else was faster GitHub answers 409, and the function reads the ledger again and works out a new number.
+The next number is the highest one of the same type and organization plus one. The page adds the row at the end of `numbers.csv` and names the `sha` of the ledger it read. When someone else was faster GitHub answers 409, and the page reads the ledger again and works out a new number.
+
+### Approval
+
+Accounts listed in `web/config.js` see the view 승인 대기. Approving merges the pull request, and only if the file is still the one that was listed. Rejecting leaves the reason as a comment and closes the request; the author sees the reason under 내 문서. A request that changes anything besides its one document cannot be approved there.
 
 ### Project introduction, logos and font
 
@@ -56,27 +69,28 @@ To change a logo, put the file in `web/logos`, name it in `web/about.js` and `sc
 
 The page uses the font [Pretendard](https://github.com/orioncactus/pretendard) (SIL Open Font License 1.1). `npm run build` copies it from the package, so the page loads nothing from other sites.
 
+### Pictures for the user guides
+
+`web/guide` holds pictures of the page with made-up data, so that the guides of the project can show them. Replace them when the page changes: `1_login`, `1_token`, `2_number`, `3_template`, `4_upload`, `5_waiting`, `6_register`, `7_approval`.
+
 ## Run it locally
 
-Needs Node 22 or later. No GitHub or Cloudflare account is needed, and nothing leaves the machine.
+Needs Node 22 or later. No account is needed, and nothing leaves the machine.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:8000 and pick an account on the fake sign-in page: `member` and `other` can read the repository, `boss` is the administrator, `stranger` has no access.
+Open http://localhost:8000 and sign in with one of the made-up tokens that the command lists.
 
-### Against the real GitHub
-
-This needs a private test repository, a GitHub App that is installed on it alone, and macOS, because the App's credentials are kept in the keychain. The callback address of the App is `http://localhost:8787/auth/callback`; the permissions are under Settings below.
+To use the real GitHub, make a private test repository with the same layout and a token for that repository alone:
 
 ```bash
-npm run app:save -- owner/test-repo
-npm run app -- owner/test-repo
+npm run try -- owner/test-repo
 ```
 
-The first command asks for the client ID, a client secret and the private key file, checks them with GitHub and saves them. The second one starts the page at http://localhost:8000. Both refuse the documents repository that `function/wrangler.toml` names.
+The command refuses the documents repository that `web/config.js` names.
 
 ## Checks
 
@@ -86,23 +100,6 @@ scripts/check
 
 With a clone of the documents repository in `../docs` (or `DOCS_DIR` set), the tests also compare the template filling with its Python tool on every real file.
 
-## CPU time of an upload
+## Publish
 
-The free plan of Cloudflare Workers allows [10 ms of CPU time per request](https://developers.cloudflare.com/workers/platform/limits/). `npm run measure` runs uploads in the same runtime on the local machine. Result on an Apple M2 Pro, 20 requests each:
-
-| Request | Function | Process |
-|---|---|---|
-| Account check only (GET /api/me) | 2.4 ms | 2.5 ms |
-| Upload of 0.3 MB | 6.9 ms | 7.5 ms |
-| Upload of 1.0 MB | 10.9 ms | 11.0 ms |
-| Upload of 5.0 MB | 24.9 ms | 26.0 ms |
-| Upload of 10.0 MB | 39.3 ms | 49.0 ms |
-| Upload of 20.0 MB | 60.2 ms | 88.0 ms |
-
-The function column comes from the runtime's profiler, the process column also counts wrangler's proxy and network work. These are local figures; the limit on Cloudflare's machines has to be confirmed after deployment.
-
-## Settings
-
-`function/wrangler.toml` holds the settings that are not secret. Secrets are set with `wrangler secret put` and never committed: `APP_CLIENT_SECRET`, `APP_PRIVATE_KEY`, `SESSION_KEY` (`openssl rand -base64 32`).
-
-The GitHub App needs repository permissions Contents and Pull requests (read and write), the callback address `{function address}/auth/callback`, expiring user tokens, and an installation on the documents repository only. `API_ORIGIN={function address} npm run build` writes the page to `dist/`.
+The workflow "Publish the page" runs the checks, builds `dist/` and puts it on GitHub Pages. It runs only when someone starts it from the Actions tab on `main`, so a merge does not publish anything. Before the first run, set the source under Settings, Pages to "GitHub Actions".
