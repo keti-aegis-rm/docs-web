@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://api.github.com; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>AEGIS-RM 문서 관리</title>
+<title>AEGIS-RM 문서함</title>
 <link rel="icon" href="logos/aegis-rm-icon.png">
 <meta name="theme-color" content="#1b4468">
 <link rel="stylesheet" href="fonts/pretendard.css">
@@ -14,13 +14,12 @@
 </head>
 <body>
 <header>
-  <h1><img src="logos/aegis-rm-icon.png" alt="" width="36" height="38">AEGIS-RM 문서 관리</h1>
+  <h1><a href="./"><img src="logos/aegis-rm-icon.png" alt="" width="36" height="38">AEGIS-RM 문서함</a></h1>
   <nav id="nav" hidden>
+    <a href="#waiting">승인 대기</a>
     <a href="#new">새 문서</a>
     <a href="#mine">내 문서</a>
     <a href="#register">문서 대장</a>
-    <a href="#waiting" id="waiting" hidden>승인 대기</a>
-    <a href="#about">과제 안내</a>
   </nav>
   <div id="account" hidden><span id="login"></span> <button id="logout">로그아웃</button></div>
 </header>

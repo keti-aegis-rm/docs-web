@@ -16,9 +16,10 @@ a { color: var(--main); text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid light-dark(#4aa3dc, #8cc3e8); outline-offset: 2px; }
 
 /* The dark band: header and page title */
-header, .head, .login { --side: max(1.25rem, calc((100% - 70rem) / 2)); padding-inline: var(--side); }
+header, .head, .hero { --side: max(1.25rem, calc((100% - 70rem) / 2)); padding-inline: var(--side); }
 header { display: flex; align-items: center; gap: .25rem 2.5rem; min-height: 4.25rem; background: var(--deep); color: #fff; }
-h1 { display: flex; align-items: center; gap: .65rem; margin: 0; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+h1 { margin: 0; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+h1 a { display: flex; align-items: center; gap: .65rem; color: inherit; text-decoration: none; }
 h1 img { padding: 3px; border-radius: .5rem; background: #fff; object-fit: contain; }
 nav { display: flex; align-self: stretch; gap: 1.75rem; }
 nav a { display: flex; align-items: center; color: var(--deep-soft); text-decoration: none; border-block: 3px solid transparent; }
@@ -34,38 +35,31 @@ h2 { margin: 0; font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem); line-height: 
 .body { width: 100%; max-width: 72.5rem; margin: -3.5rem auto 0; padding: 0 1.25rem 4rem; }
 h3 { margin: 0 0 1rem; font-size: 1.1rem; font-weight: 700; }
 
-/* Sign-in */
-.login { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 2rem 4rem; background: var(--deep); color: #fff; padding-block: 2rem 4rem; }
-.login h2 { font-size: clamp(2.1rem, 1.3rem + 3vw, 3.4rem); line-height: 1.15; }
-.login p { max-width: 30rem; margin: 1.25rem 0 2rem; color: var(--deep-soft); font-size: 1.1rem; }
-.login form { max-width: 30rem; gap: .9rem; }
-.login .hint { color: var(--deep-soft); }
-.login input { border-color: transparent; background: #fff; color: #13212b; }
-.login button { min-height: 3.25rem; padding-inline: 1.75rem; font-size: 1.05rem; background: #fff; color: #1b4468; border-color: #fff; }
-.login button:hover { background: #dfeaf1; }
-.login img { width: 100%; max-width: 36rem; justify-self: center; }
-.login .message.bad { margin: 1.25rem 0 0; padding: .8rem 1rem; border-radius: .6rem; background: #fce9e6; color: #96230f; font-size: 1rem; }
+/* The first page */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 2rem 4rem; background: var(--deep); color: #fff; padding-block: 2rem 4rem; }
+.hero h2 { font-size: clamp(2.1rem, 1.3rem + 3vw, 3.4rem); line-height: 1.15; }
+.hero p { max-width: 30rem; margin: 1.25rem 0 2rem; color: var(--deep-soft); font-size: 1.1rem; }
+.hero .hint { margin: 1.5rem 0 0; font-size: .95rem; }
+.hero img { width: 100%; max-width: 36rem; justify-self: center; }
+a.button { display: inline-flex; align-items: center; min-height: 3.25rem; padding: .45rem 1.75rem; border: 1px solid #fff; border-radius: .6rem; background: #fff; color: #1b4468; font-size: 1.05rem; font-weight: 600; text-decoration: none; }
+a.button:hover { background: #dfeaf1; }
+a.second { background: none; color: #fff; border-color: rgb(255 255 255 / .45); }
+a.second:hover { background: rgb(255 255 255 / .12); }
+.how { width: 100%; max-width: 72.5rem; margin: 0 auto; padding: 3.5rem 1.25rem 1rem; }
+.how h3 { font-size: 1.35rem; }
+.how ol { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem; padding: 0; margin: 0; }
+.how ol > li { counter-increment: step; display: flex; flex-direction: column; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
+.how ol > li > b::before { content: counter(step) ". "; color: var(--main); }
+.how li p { margin: .5rem 0 1rem; }
+.how li > a:has(img) { margin-top: auto; }
+.how img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; border: 1px solid var(--line); border-radius: .5rem; }
+.links { display: flex; flex-wrap: wrap; gap: .5rem 2rem; list-style: none; padding: 0; margin: 1.5rem 0 0; }
+footer { width: 100%; max-width: 72.5rem; margin: 0 auto; padding: 0 1.25rem 2rem; font-size: .9rem; }
+footer a { color: var(--soft); }
 
-/* How to make a token */
-.prepare { width: 100%; max-width: 72.5rem; margin: 0 auto; padding: 3.5rem 1.25rem 1rem; }
-.prepare h3 { margin-bottom: .25rem; font-size: 1.35rem; }
-.prepare > p { margin: 0 0 1.5rem; color: var(--soft); }
-.prepare ol { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1.25rem; padding: 0; margin: 0; }
-.prepare ol > li { counter-increment: step; padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--panel); }
-.prepare ol > li > b::before { content: counter(step) ". "; color: var(--main); }
-.prepare li p { margin: .5rem 0 1rem; }
-a.button { display: inline-block; padding: .6rem 1.25rem; border-radius: .6rem; background: var(--main); color: var(--main-ink); font-weight: 600; text-decoration: none; }
-.mock { padding: 1rem; border-radius: .6rem; background: var(--tint); font-size: .9rem; }
-.mock ul { list-style: none; padding: 0; margin: .5rem 0 .75rem; }
-.mock li { display: flex; align-items: center; gap: .5rem; padding: .15rem 0; color: var(--soft); }
-.mock li::before { content: ""; box-sizing: border-box; width: 1rem; height: 1rem; flex: none; border: 1.5px solid currentColor; border-radius: 50%; }
-.mock + .button { margin-top: 1rem; }
-.prepare li .hint { margin-bottom: 0; }
-.mock .on { color: var(--ink); font-weight: 700; }
-.mock .on::before { border: .3rem solid var(--seal); }
-.mock .pick { display: inline-block; margin-left: 1.5rem; padding: .25rem .7rem; border: 1px solid var(--line); border-radius: .4rem; background: var(--panel); font-weight: 600; }
-.mock .pick::after { content: " \25BE"; }
-.mock .picked { display: block; width: fit-content; margin: .5rem 0 0 1.5rem; padding: .25rem .7rem; border: 2px solid var(--seal); border-radius: .4rem; background: var(--panel); font-weight: 700; }
+/* Sign-in of the administrator */
+.login form { max-width: 30rem; }
+.login > .hint { margin: 1.25rem 0 0; }
 
 /* Project introduction */
 .about h3 { font-size: 1.35rem; line-height: 1.4; }
@@ -173,8 +167,8 @@ td.fixed { white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 52rem) {
   .intro { grid-template-columns: minmax(0, 1fr); }
   .columns { grid-template-columns: minmax(0, 1fr); }
-  .login { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.5rem; padding-block: 1.5rem 3rem; }
-  .login img { order: -1; max-width: 19rem; }
+  .hero { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 1.5rem; padding-block: 1.5rem 3rem; }
+  .hero img { order: -1; max-width: 19rem; }
   header { flex-wrap: wrap; padding-top: .75rem; }
   nav { order: 3; flex-basis: 100%; min-height: 2.9rem; }
   .head { padding-block: 1.5rem 4.75rem; }
