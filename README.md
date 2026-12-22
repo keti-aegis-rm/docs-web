@@ -8,8 +8,8 @@ The documents stay in a separate private repository. This public repository hold
 
 | Part | State |
 |---|---|
-| Token sign-in, numbers, templates, upload, my documents, register, approval | works on a local machine against a fake GitHub |
-| Run against the real GitHub with a private test repository | not done for this version |
+| Token sign-in, numbers, templates, upload, my documents, register, approval | works |
+| Run against the real GitHub with a private test repository | done on 2026-12-22 with files up to 20 MB, one administrator account |
 | Publication on GitHub Pages | prepared, not started |
 | Official registration of a document | done on GitHub with a release, not in the page |
 
