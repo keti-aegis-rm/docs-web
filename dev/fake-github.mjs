@@ -69,7 +69,10 @@ export class FakeGitHub {
     const who = this.tokens.get((request.headers.get('Authorization') ?? '').replace('Bearer ', ''));
     if (!who || who.expired) return reply(401, { message: 'Bad credentials' });
     if (url.pathname === '/user') return reply(200, { login: who.login });
-    if (url.pathname === '/user/repos') return reply(200, who.repos.map((r) => ({ full_name: r, private: true, owner: { login: r.split('/')[0] } })));
+    if (url.pathname === '/user/repos') {
+      const repos = who.repos.map((r) => ({ full_name: r, private: !r.endsWith('-public'), owner: { login: r.split('/')[0] } }));
+      return reply(200, repos.filter((r) => r.private || url.searchParams.get('visibility') !== 'private'));
+    }
     const prefix = `/repos/${this.repo}`;
     if (!this.members[who.login] || !who.repos.includes(this.repo) || !(url.pathname === prefix || url.pathname.startsWith(`${prefix}/`))) return reply(404, { message: 'Not Found' });
     const path = decodeURIComponent(url.pathname.slice(prefix.length + 1));

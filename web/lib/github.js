@@ -94,8 +94,8 @@ export function newTokenLink({ repo }) {
 
 /**
  * Checks a token and returns the session {client, login}. Throws an ApiError that says what to do
- * when the token does not work. `first` adds the checks for a token that was just entered: whether
- * it may write, and as `wide` whether it opens other private repositories too.
+ * when the token does not work or opens other private repositories too. `first` adds the check
+ * whether a token that was just entered may write.
  */
 export async function checkToken(config, token, { first = false } = {}) {
   if (/^gh[a-z]_/.test(token)) throw new ApiError('다른 저장소까지 열리는 종류의 토큰이라 받지 않습니다. 아래 안내대로 새 토큰을 만들어 주세요', 'bad_token');
@@ -105,11 +105,12 @@ export async function checkToken(config, token, { first = false } = {}) {
   const [owner, name] = config.repo.split('/');
   const res = await client.request('GET', client.repo, { allow: [403, 404] });
   const repo = await res.json();
-  const others = async () => (await client.json('GET', '/user/repos?per_page=100')).filter((r) => r.private && r.full_name.toLowerCase() !== config.repo.toLowerCase());
+  const others = async () => (await client.json('GET', '/user/repos?visibility=private&per_page=100')).filter((r) => r.full_name.toLowerCase() !== config.repo.toLowerCase());
+  const narrow = `GitHub 토큰 목록에서 이 토큰을 열고 Edit을 눌러 Only select repositories로 ${name}만 고른 뒤, 다시 로그인을 눌러 주세요. 토큰 값은 그대로 쓸 수 있습니다.`;
   if (res.status === 403) throw failure(403, repo.message ?? '', false);
   if (res.status === 404) {
     if ((await others()).some((r) => r.owner.login.toLowerCase() === owner.toLowerCase())) {
-      throw new ApiError(`토큰에서 ${name} 저장소를 고르지 않았습니다. "Only select repositories"에서 ${name}를 골라 새 토큰을 만들어 주세요`, 'not_selected');
+      throw new ApiError(`토큰에서 ${name} 저장소를 고르지 않았습니다. ${narrow}`, 'not_selected');
     }
     throw new ApiError([
       `${login} 계정의 토큰으로 문서 저장소를 열 수 없습니다. 차례로 확인해 주세요.`,
@@ -120,9 +121,10 @@ export async function checkToken(config, token, { first = false } = {}) {
   }
   // Anyone can read a public repository, so read access would no longer mean membership.
   if (!repo.private) throw new ApiError('문서 저장소가 비공개가 아닙니다. 관리자에게 알려 주세요', 'not_private');
+  if ((await others()).length) throw new ApiError(`이 토큰은 ${name} 말고 다른 비공개 저장소도 엽니다. ${narrow}`, 'too_wide');
   if (!first) return { client, login };
   // GitHub checks the permission before the content, so an empty request tells whether the token
   // may write, and changes nothing: 422 with the permission, 403 without it.
   for (const path of ['git/refs', 'pulls']) await client.request('POST', `${client.repo}/${path}`, { body: {}, allow: [400, 422] });
-  return { client, login, wide: (await others()).length > 0 };
+  return { client, login };
 }

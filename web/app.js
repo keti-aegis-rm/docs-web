@@ -15,7 +15,7 @@ const STATES = {
   cancelled: '취소됨',
 };
 const REPO = CONFIG.repo.split('/')[1];
-let me = null; // {client, login, admin, types, orgs, wide}
+let me = null; // {client, login, admin, types, orgs}
 
 /** Makes an element. Strings become text nodes, "on..." properties become listeners. */
 function el(tag, props = {}, ...children) {
@@ -34,8 +34,7 @@ let body = null; // the part of the page below the title
 /** Shows a title and an empty page below it. */
 function frame(title, lead) {
   body = el('div', { className: 'body' });
-  main.replaceChildren(el('div', { className: 'head' }, el('h2', {}, title), lead && el('p', {}, lead),
-    me?.wide && el('p', { className: 'wide' }, `지금 토큰은 ${REPO} 말고 다른 비공개 저장소도 열 수 있습니다. `, tokenLink(`${REPO}만 고른 새 토큰`), '으로 바꾸고, 지금 토큰은 GitHub에서 지워 주세요.')), body);
+  main.replaceChildren(el('div', { className: 'head' }, el('h2', {}, title), lead && el('p', {}, lead)), body);
 }
 
 function show(...nodes) {
@@ -45,6 +44,10 @@ function show(...nodes) {
 const message = (text = '', kind = '') => el('p', { className: `message ${kind}`, role: kind === 'bad' ? 'alert' : 'status' }, text);
 
 /** Runs a task for a button: blocks a second click and puts any error in the message line. */
+/** The message of an error, with a link when the user has to change the token on GitHub. */
+const explain = (e) => [e.message, ...(['too_wide', 'not_selected'].includes(e.code)
+  ? [' ', el('a', { href: 'https://github.com/settings/personal-access-tokens', target: '_blank', rel: 'noopener' }, 'GitHub 토큰 목록 열기')] : [])];
+
 async function run(button, note, task) {
   button.disabled = true;
   note.className = 'message';
@@ -53,9 +56,9 @@ async function run(button, note, task) {
     note.textContent = (await task()) ?? '';
     note.classList.add('ok');
   } catch (e) {
-    if (e.code === 'signed_out') return signOut(e.message);
+    if (e.code === 'signed_out') return signOut(e);
     if (!e.code && !(e instanceof HwpxError)) console.error(e);
-    note.textContent = e.message;
+    note.replaceChildren(...explain(e));
     note.classList.add('bad');
   } finally {
     button.disabled = false;
@@ -87,20 +90,21 @@ function signOut(error) {
   showLogin(error);
 }
 
-function showLogin(error) {
+function showLogin(error, entered = '') {
   me = null;
   document.getElementById('nav').hidden = document.getElementById('account').hidden = true;
   body = null;
-  const token = el('input', { type: 'password', required: true, autocomplete: 'off', spellcheck: false, placeholder: 'github_pat_...' });
+  const token = el('input', { type: 'password', required: true, autocomplete: 'off', spellcheck: false, placeholder: 'github_pat_...', value: entered });
   const remember = el('input', { type: 'checkbox', checked: true });
-  const note = message(error, 'bad');
+  const note = message('', 'bad');
+  if (error) note.replaceChildren(...explain(error));
   const button = el('button', {}, '로그인');
   const submit = (event) => {
     event.preventDefault();
     run(button, note, async () => {
       const value = token.value.trim();
       const session = await checkToken(CONFIG, value, { first: true });
-      keep({ token: value, wide: session.wide }, remember.checked);
+      keep({ token: value }, remember.checked);
       await enter(session);
     });
   };
@@ -126,16 +130,15 @@ function prepare() {
     el('h3', {}, '처음이면 토큰을 먼저 만들어 주세요'),
     el('p', {}, '처음 한 번만 하면 됩니다. 1년 뒤 만료되면 같은 방법으로 다시 만듭니다.'),
     el('ol', {},
-      el('li', {}, el('b', {}, 'GitHub에서 토큰 화면 열기'),
-        el('p', {}, '이름, 조직, 기간, 권한이 채워진 화면이 열립니다. 조직이 보이지 않으면 메일로 받은 조직 초대를 먼저 수락해 주세요.'),
-        tokenLink('GitHub에서 토큰 만들기', 'button')),
-      el('li', {}, el('b', {}, `${REPO} 저장소만 고르기`),
-        el('p', {}, `"Only select repositories"로 바꾸고 ${REPO}를 고릅니다. 처음에는 "All repositories"로 되어 있으니 꼭 바꿔 주세요.`),
+      el('li', {}, el('b', {}, `${REPO} 저장소만 고른 토큰 만들기`),
+        el('p', {}, `단추를 누르면 이름, 조직, 기간, 권한이 채워진 화면이 열립니다. 거기서 그림처럼 "Only select repositories"로 바꾸고 ${REPO}만 골라 주세요. "All repositories"인 토큰은 로그인할 수 없습니다.`),
         el('div', { className: 'mock', role: 'img', ariaLabel: `Repository access에서 Only select repositories를 고르고 ${REPO}를 선택한 모습` },
           el('b', {}, 'Repository access'),
           el('ul', {}, choice('Public repositories'), choice('All repositories'), choice('Only select repositories', true)),
           el('span', { className: 'pick' }, 'Select repositories'),
-          el('span', { className: 'picked' }, CONFIG.repo))),
+          el('span', { className: 'picked' }, CONFIG.repo)),
+        tokenLink('GitHub에서 토큰 만들기', 'button'),
+        el('p', { className: 'hint' }, '조직이 보이지 않으면 메일로 받은 조직 초대를 먼저 수락해 주세요.')),
       el('li', {}, el('b', {}, '만든 토큰 붙여 넣기'),
         el('p', {}, '맨 아래 "Generate token"을 누르고, 나온 값을 복사해 위의 칸에 붙여 넣습니다. 값은 GitHub에서 한 번만 보여 줍니다.'),
         el('p', {}, '토큰은 비밀번호와 같습니다. 메일이나 메신저로 보내지 마세요.'))));
@@ -445,8 +448,8 @@ async function guard(task) {
     await task();
   } catch (e) {
     if (!e.code) console.error(e);
-    if (e.code === 'signed_out') return signOut(e.message);
-    if (!me) return showLogin(e.message); // the token stays, so a reload tries it again
+    if (e.code === 'signed_out') return signOut(e);
+    if (!me) return showLogin(e); // the token stays, so a reload tries it again
     show(el('div', { className: 'panel' }, message(e.message, 'bad'), el('div', { className: 'actions' }, el('button', { className: 'quiet', onclick: () => location.reload() }, '다시 시도'))));
   }
 }
@@ -465,5 +468,13 @@ async function enter(session) {
 await guard(async () => {
   const kept = load();
   if (!kept?.token) return showLogin();
-  await enter({ ...await checkToken(CONFIG, kept.token), wide: kept.wide });
+  let session;
+  try {
+    session = await checkToken(CONFIG, kept.token);
+  } catch (e) {
+    if (e.code !== 'too_wide') throw e;
+    forget();
+    return showLogin(e, kept.token); // the same token works again once it is limited on GitHub
+  }
+  await enter(session);
 });

@@ -30,7 +30,6 @@ test('a good token signs in, and entering it changes nothing on GitHub', async (
   const before = [...gh.refs];
   const session = await checkToken(config, 'github_pat_member', { first: true });
   assert.equal(session.login, 'member');
-  assert.equal(session.wide, false);
   assert.deepEqual([...gh.refs], before);
   assert.equal(gh.pulls.length, 0);
 });
@@ -53,8 +52,12 @@ test('a classic token is never sent anywhere', async () => {
   assert.equal(sent.length, 0);
 });
 
-test('a token that opens other private repositories is pointed out', async () => {
-  assert.equal((await checkToken(config, 'github_pat_wide', { first: true })).wide, true);
+test('a token that opens other private repositories is refused until it is limited', async () => {
+  const before = gh.log.length;
+  for (const first of [true, false]) assert.equal((await outcome(checkToken(config, 'github_pat_wide', { first }))).code, 'too_wide');
+  assert.ok(gh.log.slice(before).every((line) => line.startsWith('GET ')));
+  gh.tokens.get('github_pat_wide').repos = [gh.repo, 'demo/website-public'];
+  assert.equal((await checkToken(config, 'github_pat_wide', { first: true })).login, 'member');
 });
 
 test('a public documents repository stops the sign-in', async () => {

@@ -26,10 +26,11 @@ browser - page (web/, GitHub Pages) - api.github.com - documents repository
 
 ### Sign-in with a token
 
-GitHub's usual sign-in button needs a server that keeps a secret. Without one, each user makes a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) once a year and enters it in the page. The first screen has a link that fills in the name, the organization, 366 days, and read and write access for Contents and Pull requests. The user has to choose the repository, because a link cannot, and GitHub starts with "All repositories". The page points it out when a token opens other private repositories too.
+GitHub's usual sign-in button needs a server that keeps a secret. Without one, each user makes a [fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens) once a year and enters it in the page. The first screen has a link that fills in the name, the organization, 366 days, and read and write access for Contents and Pull requests. The user has to choose the repository, because a link cannot, and GitHub starts with "All repositories". The page refuses a token that opens any other private repository. The same token works once it is limited to the documents repository on GitHub; its value does not change.
 
 - Only members of the organization can use such a token. It does not work for outside collaborators.
 - Classic tokens are refused before they are sent anywhere, because they open every repository of the user.
+- A refused token is not kept in the browser.
 - The token is kept in `localStorage`, or in `sessionStorage` when the user turns off "이 브라우저에 기억하기". Signing out deletes it from the browser. To end a token itself, delete it in the GitHub settings.
 - The content security policy lets the page connect to `https://api.github.com` only.
 - All project pages of one GitHub organization share an origin and therefore this storage. Only people who are trusted with this page should be able to publish Pages in the same organization.
