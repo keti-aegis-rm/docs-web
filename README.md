@@ -19,7 +19,7 @@ The documents stay in a separate private repository. This public repository hold
 browser - page (web/, GitHub Pages) - function (function/, Cloudflare Workers) - GitHub App - documents repository
 ```
 
-- **Page**: plain HTML and JavaScript without a build tool or library. It fills in the template and checks a file before upload in the browser.
+- **Page**: plain HTML and JavaScript without a library. The build only copies files. It fills in the template and checks a file before upload in the browser.
 - **Function**: keeps the GitHub App's secrets, checks on every call that the signed-in account can read the documents repository, and writes with the App's token. Users need only read access. It stores nothing.
 - **Documents repository**: holds the number ledger (`numbers.csv`), the register, the templates and the documents. An upload is a pull request on the branch `upload/{number}-{version}`.
 
@@ -36,6 +36,19 @@ A request gets its number at once; only uploaded documents need approval. When t
 A planned number that has no requester can be taken over from that list. The function fills in the requester and the date in that row and changes nothing else. It refuses a number that has a requester, is used or cancelled, or is already in the register, and it checks this again whenever the ledger changed in between. Only the administrator can undo it, for now by editing `numbers.csv`.
 
 The next number is the highest one of the same type and organization plus one. The function adds the row at the end of `numbers.csv` and names the `sha` of the ledger it read. When someone else was faster GitHub answers 409, and the function reads the ledger again and works out a new number.
+
+### Project introduction, logos and font
+
+The sign-in page and the view 과제 안내 show an introduction of the project. `web/about.js` holds it and repeats only what the organization's [public GitHub profile](https://github.com/keti-aegis-rm) says.
+
+| File in `web/logos` | Source |
+|---|---|
+| `aegis-rm.png`, `aegis-rm-icon.png` | the project's own logo |
+| `keti.png` | Korean version of the KETI logo, as shown on [KETI's CI page](https://www.keti.re.kr/introduce/ci.php) |
+
+The other organizations are shown by name until they agree to the use of their logos. To add one, put the file in `web/logos`, name it in `web/about.js` and `scripts/check_text.py`, and add its source here.
+
+The page uses the font [Pretendard](https://github.com/orioncactus/pretendard) (SIL Open Font License 1.1). `npm run build` copies it from the package, so the page loads nothing from other sites.
 
 ## Run it locally
 
