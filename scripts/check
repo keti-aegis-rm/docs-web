@@ -1,13 +1,10 @@
 #!/bin/bash
-# Every check in one run. Works on a fresh clone; needs Node 22 or later and Python 3.
+# Every check in one run. Works on a fresh clone; needs Node 22 or later, Python 3 and one npm install.
 cd "$(dirname "$0")/.." || exit 1
 fail=0
 step() { echo "== $1"; shift; "$@" || { echo "-- failed"; fail=1; }; }
-bundle() { [ -x node_modules/.bin/wrangler ] || { echo "skipped, run npm install first"; return 0; }
-  WRANGLER_SEND_METRICS=false node_modules/.bin/wrangler deploy --dry-run --config function/wrangler.toml --outdir .wrangler/bundle >.wrangler/bundle.log 2>&1 || { cat .wrangler/bundle.log; return 1; }; }
-mkdir -p .wrangler
 step "Tests" node --test tests/*.test.mjs
-step "The function builds for Cloudflare" bundle
+step "The page builds" node scripts/build-web.mjs
 step "Task ID in branch name and commit titles" python3 scripts/check_task_id.py
 step "Nothing private in files and commit messages" python3 scripts/check_text.py
 [ "$fail" = 0 ] && echo "all checks passed" || { echo "checks failed"; exit 1; }

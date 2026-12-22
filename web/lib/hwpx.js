@@ -1,7 +1,6 @@
 // Reads and fills the "document information" table of an hwpx file (a zip of XML parts).
-// Used unchanged by the page (fill in a template, check a file before upload) and by the
-// function (check an uploaded file). The behavior follows tools/hwpx_meta.py of the
-// documents repository: read_info, parse_info, validate and stamp.
+// The behavior follows tools/hwpx_meta.py of the documents repository: read_info, parse_info,
+// validate and stamp.
 
 const SECTION = /^Contents\/section(\d+)\.xml$/;
 const INFO_KEYS = ['문서번호', '저장 경로']; // the table that has both rows is the information table
