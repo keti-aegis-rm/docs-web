@@ -44,9 +44,15 @@ The sign-in page and the view 과제 안내 show an introduction of the project.
 | File in `web/logos` | Source |
 |---|---|
 | `aegis-rm.png`, `aegis-rm-icon.png` | the project's own logo |
-| `keti.png` | Korean version of the KETI logo, as shown on [KETI's CI page](https://www.keti.re.kr/introduce/ci.php) |
+| `keti.png` | Korean version of the KETI logo, from [KETI's CI page](https://www.keti.re.kr/introduce/ci.php), without the grid behind it |
+| `snu.png` | emblem on [Seoul National University's symbol page](https://www.snu.ac.kr/about/symbol/ui), without the construction grid next to it |
+| `enki.png` | logo in the header of [ENKI WhiteHat's site](https://www.enki.co.kr) |
+| `roboworks.svg` | logo file, with a width and height added, of [RoboWorks' site](https://www.roboworks.co.kr) |
+| `kyoungwoo.png` | logo file of [Kyoungwoo Precision's site](https://www.kyoungwoo.kr) |
 
-The other organizations are shown by name until they agree to the use of their logos. To add one, put the file in `web/logos`, name it in `web/about.js` and `scripts/check_text.py`, and add its source here.
+The logos belong to their organizations and only name them as participants of the project.
+
+To change a logo, put the file in `web/logos`, name it in `web/about.js` and `scripts/check_text.py`, and add its source here.
 
 The page uses the font [Pretendard](https://github.com/orioncactus/pretendard) (SIL Open Font License 1.1). `npm run build` copies it from the package, so the page loads nothing from other sites.
 
@@ -60,6 +66,17 @@ npm run dev
 ```
 
 Open http://localhost:8000 and pick an account on the fake sign-in page: `member` and `other` can read the repository, `boss` is the administrator, `stranger` has no access.
+
+### Against the real GitHub
+
+This needs a private test repository, a GitHub App that is installed on it alone, and macOS, because the App's credentials are kept in the keychain. The callback address of the App is `http://localhost:8787/auth/callback`; the permissions are under Settings below.
+
+```bash
+npm run app:save -- owner/test-repo
+npm run app -- owner/test-repo
+```
+
+The first command asks for the client ID, a client secret and the private key file, checks them with GitHub and saves them. The second one starts the page at http://localhost:8000. Both refuse the documents repository that `function/wrangler.toml` names.
 
 ## Checks
 

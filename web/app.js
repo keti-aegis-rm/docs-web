@@ -101,7 +101,7 @@ function about() {
       el('dl', { className: 'fields' }, PROJECT.fields.map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
     el('section', {}, el('h3', {}, '참여기관'),
       el('ul', { className: 'partners' }, PARTNERS.map((p) => el('li', {}, el('a', { href: p.url, target: '_blank', rel: 'noopener' },
-        p.logo ? el('img', { src: `logos/${p.logo}`, alt: p.name }) : el('b', {}, p.name), el('span', {}, p.role)))))),
+        el('div', {}, p.logo && el('img', { src: `logos/${p.logo}`, alt: p.emblem ? '' : p.name }), (p.emblem || !p.logo) && el('b', {}, p.name)), el('span', {}, p.role)))))),
   ];
 }
 
