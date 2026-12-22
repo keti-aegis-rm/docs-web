@@ -9,6 +9,8 @@
     "test": "node --test tests/*.test.mjs",
     "check": "scripts/check",
     "dev": "node dev/local.mjs",
+    "app:save": "node dev/app.mjs save",
+    "app": "node dev/app.mjs run",
     "build": "node scripts/build-web.mjs",
     "measure": "node dev/measure-cpu.mjs"
   },

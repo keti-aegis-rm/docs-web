@@ -18,12 +18,12 @@ export const PROJECT = {
   ],
 };
 
-// `logo` is a file in web/logos. Add one only when the organization has agreed to its use here;
-// without it the name is shown as text. The README lists where each file comes from.
+// `logo` is a file in web/logos; without it the name is shown as text. `emblem` marks a logo that
+// does not contain the name, so both are shown. The README lists where each file comes from.
 export const PARTNERS = [
   { role: '주관', name: '한국전자기술연구원', url: 'https://www.keti.re.kr', logo: 'keti.png' },
-  { role: '공동', name: '서울대학교', url: 'https://www.snu.ac.kr' },
-  { role: '공동', name: '(주)엔키화이트햇', url: 'https://www.enki.co.kr' },
-  { role: '공동', name: '로보웍스(주)', url: 'https://www.roboworks.co.kr' },
-  { role: '수요기업', name: '(주)경우정밀', url: 'https://www.kyoungwoo.kr' },
+  { role: '공동', name: '서울대학교', url: 'https://www.snu.ac.kr', logo: 'snu.png', emblem: true },
+  { role: '공동', name: '(주)엔키화이트햇', url: 'https://www.enki.co.kr', logo: 'enki.png' },
+  { role: '공동', name: '로보웍스(주)', url: 'https://www.roboworks.co.kr', logo: 'roboworks.svg' },
+  { role: '수요기업', name: '(주)경우정밀', url: 'https://www.kyoungwoo.kr', logo: 'kyoungwoo.png' },
 ];

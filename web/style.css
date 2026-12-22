@@ -55,10 +55,11 @@ main > .about { width: 100%; max-width: 72.5rem; margin: 0 auto; padding: 3.5rem
 .fields dt { font-weight: 700; color: var(--main); }
 .fields dd { margin: .1rem 0 0; }
 .partners { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr)); gap: .75rem; padding: 0; margin: 0; }
-.partners a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; height: 8rem; padding: 1rem; border: 1px solid #dbe2e7; border-radius: .9rem; background: #fff; color: #13212b; text-decoration: none; text-align: center; transition: border-color .15s; }
+.partners a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; height: 8rem; padding: 1rem; border: 1px solid #dbe2e7; border-radius: .9rem; background: #fff; color: #13212b; text-decoration: none; text-align: center; transition: border-color .15s; }
 .partners a:hover { border-color: #1f4e79; }
-.partners img { max-width: 9.5rem; height: auto; }
-.partners b { font-size: 1.15rem; }
+.partners div { display: flex; align-items: center; justify-content: center; gap: .6rem; min-height: 3.4rem; }
+.partners img { max-width: min(100%, 9.5rem); max-height: 3.4rem; width: auto; height: auto; }
+.partners b { font-size: 1.15rem; white-space: nowrap; }
 .partners span { color: #546673; font-size: .88rem; }
 
 /* Controls */
@@ -155,7 +156,8 @@ td.fixed { white-space: nowrap; font-variant-numeric: tabular-nums; }
   #login { display: none; }
   .partners { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .partners li:first-child { grid-column: 1 / -1; }
-  .partners a { height: 6.5rem; }
+  .partners a { height: 6.5rem; padding: .75rem; }
+  .partners b { font-size: 1.05rem; }
   thead { display: none; }
   tr { display: grid; padding: 1rem 0; border-bottom: 1px solid var(--line); }
   tr:first-child { padding-top: 0; }

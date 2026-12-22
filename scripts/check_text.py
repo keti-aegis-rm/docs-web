@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # Logos that are meant to be public. The README says where each one comes from.
-LOGOS = {f"web/logos/{name}.png" for name in ("aegis-rm", "aegis-rm-icon", "keti")}
+LOGOS = {f"web/logos/{name}.png" for name in ("aegis-rm", "aegis-rm-icon", "keti", "snu", "enki", "kyoungwoo")}
 BANNED = re.compile("[\u2013\u2014\u00b7\u300c\u300d\u300e\u300f]")
 RULES = {
     "real document number": re.compile(r"\bAEGISRM-[A-Z]{3}-[A-Z]"),
