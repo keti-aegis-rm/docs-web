@@ -1,0 +1,267 @@
+// The page. Text from people is only ever set as text, never as HTML.
+
+import { call, finishLogin, getFile, getJson, signedIn, signOut, startLogin } from './api.js';
+import { HwpxError, documentPath, parseInfo, readInfo, stamp, templateValues, validate } from './lib/hwpx.js';
+
+const main = document.getElementById('main');
+const AUTHOR = 'docs-web.author';
+const SCOPES = ['AEGIS-RM', '공개'];
+const STATES = {
+  reserved: '할당됨', waiting: '승인 대기', rejected: '반려', accepted: '반영됨', registered: '공식 등록',
+  cancelled: '취소됨',
+};
+let me = null;
+
+/** Makes an element. Strings become text nodes, "on..." properties become listeners. */
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (k in node) node[k] = v;
+    else node.setAttribute(k, v);
+  }
+  node.append(...children.flat().filter((c) => c != null && c !== false));
+  return node;
+}
+
+const show = (...nodes) => main.replaceChildren(...nodes.filter(Boolean));
+const message = (text = '', kind = '') => el('p', { className: `message ${kind}`, role: kind === 'bad' ? 'alert' : 'status' }, text);
+
+/** Runs a task for a button: blocks a second click and puts any error in the message line. */
+async function run(button, note, task) {
+  button.disabled = true;
+  note.className = 'message';
+  note.textContent = '처리하고 있습니다';
+  try {
+    note.textContent = (await task()) ?? '';
+    note.classList.add('ok');
+  } catch (e) {
+    if (e.code === 'signed_out' || e.code === 'no_access') return showLogin(e.message);
+    if (!e.code && !(e instanceof HwpxError)) console.error(e);
+    note.textContent = e.message;
+    note.classList.add('bad');
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function save(name, bytes) {
+  const link = el('a', { href: URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' })), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+const options = (entries, first) => [first && el('option', { value: '' }, first), ...entries.map(([v, t]) => el('option', { value: v }, t))];
+
+async function downloadStamped({ docid, title, org, author, scope }) {
+  const { bytes } = await getFile(`/api/templates/${docid.split('-')[1]}`);
+  const filled = await stamp(bytes, templateValues({ docid, title, orgName: me.orgs[org], author, scope, date: today() }));
+  save(documentPath(docid, title).split('/')[1], filled.bytes);
+  return '템플릿을 내려받았습니다';
+}
+
+// ---------------------------------------------------------------- views
+
+function showLogin(error) {
+  me = null;
+  document.getElementById('nav').hidden = document.getElementById('account').hidden = true;
+  show(
+    el('h2', {}, '로그인'),
+    el('p', {}, '문서 저장소에 접근할 수 있는 GitHub 계정으로 로그인하면 문서번호 할당, 템플릿 내려받기, 문서 올리기를 할 수 있습니다.'),
+    el('button', { onclick: startLogin }, 'GitHub로 로그인'),
+    error ? message(error, 'bad') : null,
+  );
+}
+
+function newView() {
+  const type = el('select', { required: true }, options(Object.entries(me.types).map(([k, v]) => [k, `${v} (${k})`]), '골라 주세요'));
+  const org = el('select', { required: true }, options(Object.entries(me.orgs), '골라 주세요'));
+  const title = el('input', { required: true, maxLength: 100, autocomplete: 'off' });
+  const scope = el('select', {}, options([['AEGIS-RM', 'AEGIS-RM (참여기관 한정)'], ['공개', '공개 (외부 공개 가능)']]));
+  const author = el('input', { required: true, maxLength: 50, autocomplete: 'name', value: localStorage.getItem(AUTHOR) ?? '' });
+  const note = message();
+  const button = el('button', {}, '문서번호 받기');
+  const result = el('div');
+
+  const request = (from, confirmed) => run(from, note, async () => {
+    localStorage.setItem(AUTHOR, author.value.trim());
+    const res = await call('POST', '/api/numbers', JSON.stringify({ type: type.value, org: org.value, title: title.value, confirmed }));
+    const answer = await res.json();
+    if (answer.reserved) {
+      const more = el('button', { type: 'button', onclick: () => request(more, true) }, '새 번호 받기');
+      result.replaceChildren(el('div', { className: 'panel' },
+        el('p', { className: 'first' }, '같은 유형과 기관에 할당만 되고 아직 쓰지 않은 번호가 있습니다. 쓰려는 문서가 이 가운데 있으면 새 번호를 받지 말고, 본인 번호는 내 문서에서 쓰고 다른 번호는 관리자에게 알려 주세요.'),
+        el('ul', {}, answer.reserved.map((r) => el('li', {}, `${r.docid} ${r.title}${r.requestedBy ? ` (${r.requestedBy})` : ''}`))),
+        el('div', { className: 'actions' }, more)));
+      result.scrollIntoView({ block: 'nearest' });
+      return '아직 번호를 할당하지 않았습니다. 위의 목록을 확인해 주세요';
+    }
+    const made = { ...answer, author: author.value.trim(), scope: scope.value };
+    title.value = '';
+    const done = message();
+    const get = el('button', { onclick: () => run(get, done, () => downloadStamped(made)) }, '번호가 적힌 템플릿 내려받기');
+    result.replaceChildren(el('div', { className: 'panel' },
+      el('div', { className: 'number' }, made.docid), el('div', {}, made.title), el('div', { className: 'actions' }, get), done));
+    return '문서번호를 할당했습니다';
+  });
+  const submit = (event) => {
+    event.preventDefault();
+    request(button, false);
+  };
+  // A list or number on screen belongs to the values it was made for.
+  for (const field of [type, org]) field.addEventListener('change', () => result.replaceChildren());
+
+  const blankNote = message();
+  const blanks = Object.entries(me.types).map(([k, v]) => {
+    const b = el('button', { className: 'quiet', onclick: () => run(b, blankNote, async () => {
+      const f = await getFile(`/api/templates/${k}`);
+      save(f.name, f.bytes);
+      return '템플릿을 내려받았습니다';
+    }) }, v);
+    return el('li', {}, b);
+  });
+
+  show(
+    el('h2', {}, '새 문서'),
+    result,
+    el('div', { className: 'panel' }, el('form', { onsubmit: submit },
+      el('label', {}, '문서 유형', type),
+      el('label', {}, '기관', org),
+      el('label', {}, '문서명', title),
+      el('label', {}, '작성자', author, el('span', { className: 'hint' }, '템플릿의 작성 칸에 적힙니다. 서버로 보내지 않습니다.')),
+      el('label', {}, '배포 범위', scope),
+      el('div', {}, button)), note),
+    el('details', { className: 'panel' }, el('summary', {}, '번호 없이 빈 템플릿만 받기'), el('ul', { className: 'templates' }, blanks), blankNote),
+  );
+}
+
+async function mineView() {
+  const docs = await getJson('/api/documents');
+  if (location.hash !== '#mine') return;
+  show(
+    el('h2', {}, '내 문서'),
+    el('p', { className: 'hint' }, '제조 데이터, 개인정보, 계정 정보가 든 파일은 올리지 마세요. 반려된 파일도 저장소를 읽는 사람에게 보입니다.'),
+    el('div', { style: 'height:1rem' }),
+    ...(docs.length ? docs.map(docCard) : [el('p', {}, '할당받은 문서번호가 없습니다. ', el('a', { href: '#new' }, '새 문서'), '에서 번호를 받아 주세요.')]),
+  );
+}
+
+function docCard(doc) {
+  const note = message();
+  const numbered = doc.state !== 'cancelled';
+  const parts = [
+    el('div', { className: 'top' }, el('span', { className: 'id' }, doc.docid),
+      el('span', { className: `state ${doc.state}` }, STATES[doc.state], doc.version ? ` ${doc.version}` : '')),
+    el('div', {}, doc.title),
+  ];
+  if (doc.reason !== undefined) parts.push(message(`반려 사유: ${doc.reason || '적힌 사유가 없습니다. 관리자에게 확인해 주세요'}`, 'bad'));
+  if (doc.url) parts.push(el('a', { href: doc.url, target: '_blank', rel: 'noopener' }, 'GitHub에서 보기'));
+  if (numbered) parts.push(dropZone(doc, note));
+  if (doc.state === 'reserved') parts.push(templateForm(doc));
+  return el('section', { className: 'panel doc' }, ...parts, note);
+}
+
+function templateForm(doc) {
+  const author = el('input', { required: true, maxLength: 50, value: localStorage.getItem(AUTHOR) ?? '' });
+  const scope = el('select', {}, options(SCOPES.map((s) => [s, s])));
+  const note = message();
+  const button = el('button', { className: 'quiet' }, '템플릿 내려받기');
+  const submit = (event) => {
+    event.preventDefault();
+    run(button, note, () => {
+      localStorage.setItem(AUTHOR, author.value.trim());
+      return downloadStamped({ ...doc, author: author.value.trim(), scope: scope.value });
+    });
+  };
+  return el('details', { style: 'margin-top:.75rem' }, el('summary', {}, '번호가 적힌 템플릿 받기'),
+    el('form', { onsubmit: submit, style: 'margin-top:.75rem' }, el('label', {}, '작성자', author), el('label', {}, '배포 범위', scope), el('div', {}, button)), note);
+}
+
+function dropZone(doc, note) {
+  const input = el('input', { type: 'file', accept: '.hwpx', onchange: () => input.files[0] && send(input.files[0]) });
+  const zone = el('label', {
+    className: 'drop',
+    ondragover: (e) => { e.preventDefault(); zone.classList.add('over'); },
+    ondragleave: () => zone.classList.remove('over'),
+    ondrop: (e) => { e.preventDefault(); zone.classList.remove('over'); if (e.dataTransfer.files[0] && !input.disabled) send(e.dataTransfer.files[0]); },
+  }, doc.state === 'reserved' ? '작성한 hwpx를 끌어다 놓거나 눌러서 고르기' : '고친 hwpx를 끌어다 놓거나 눌러서 고르기', input);
+  const send = (file) => run(input, note, async () => {
+    if (!/\.hwpx$/i.test(file.name)) throw new HwpxError('hwpx 파일만 받습니다. hwp는 한글에서 "다른 이름으로 저장"으로 hwpx로 바꿔 주세요');
+    if (file.size > me.maxUploadBytes) throw new HwpxError(`파일은 ${Math.floor(me.maxUploadBytes / 1024 / 1024)}MB까지 올릴 수 있습니다`);
+    const { errors } = validate(parseInfo(await readInfo(new Uint8Array(await file.arrayBuffer()))), doc.docid);
+    if (errors.length) throw new HwpxError(errors.join('\n'));
+    const done = await (await call('PUT', `/api/documents/${doc.docid}`, file)).json();
+    zone.closest('.doc').replaceWith(docCard({ ...doc, state: 'waiting', version: done.version, url: done.url, reason: undefined, uploaded: done.warnings }));
+  }).finally(() => { input.value = ''; });
+  if (doc.uploaded) {
+    note.className = 'message ok';
+    note.textContent = ['올렸습니다. 관리자가 승인하면 반영됩니다.', ...doc.uploaded].join('\n');
+  }
+  return zone;
+}
+
+async function registerView() {
+  const docs = await getJson('/api/register');
+  if (location.hash !== '#register') return;
+  const note = message();
+  const body = el('tbody');
+  const search = el('input', { type: 'search', placeholder: '문서번호, 문서명, 기관으로 찾기', ariaLabel: '문서 찾기', oninput: () => fill() });
+  const fill = () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = docs.filter((d) => words.every((w) => `${d.docid} ${d.title} ${d.type} ${d.org}`.toLowerCase().includes(w)));
+    body.replaceChildren(...(hits.length ? hits.map(row) : [el('tr', {}, el('td', { colSpan: 6 }, '찾는 문서가 없습니다'))]));
+  };
+  const row = (d) => {
+    const get = el('button', { className: 'quiet', ariaLabel: `${d.docid} 내려받기`, onclick: () => run(get, note, async () => {
+      const f = await getFile(`/api/documents/${d.docid}`);
+      save(f.name, f.bytes);
+      return `${d.docid} 파일을 내려받았습니다`;
+    }) }, '내려받기');
+    return el('tr', {}, el('td', { className: 'fixed' }, d.docid), el('td', {}, d.title), el('td', {}, d.org),
+      el('td', { className: 'fixed' }, `${d.version} ${d.registered ? '공식 등록' : d.status}`), el('td', { className: 'fixed' }, d.updated), el('td', { className: 'fixed' }, get));
+  };
+  fill();
+  show(el('h2', {}, '문서 대장'), search, note, el('div', { className: 'table' }, el('table', {},
+    el('thead', {}, el('tr', {}, ['문서번호', '문서명', '기관', '버전과 상태', '갱신일', ''].map((h) => el('th', {}, h)))), body)));
+}
+
+// ---------------------------------------------------------------- start
+
+const VIEWS = { '#new': newView, '#mine': mineView, '#register': registerView };
+
+async function render() {
+  if (!me) return;
+  if (!VIEWS[location.hash]) history.replaceState(null, '', '#new');
+  for (const a of document.querySelectorAll('#nav a')) {
+    if (a.hash === location.hash) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+  show(el('p', {}, '불러오고 있습니다'));
+  await guard(VIEWS[location.hash]);
+}
+
+async function guard(task) {
+  try {
+    await task();
+  } catch (e) {
+    if (!e.code) console.error(e);
+    if (!signedIn()) return showLogin(e.message);
+    show(message(e.message, 'bad'), el('button', { className: 'quiet', onclick: () => location.reload() }, '다시 시도'));
+  }
+}
+
+window.addEventListener('hashchange', render);
+document.getElementById('logout').addEventListener('click', async () => {
+  await signOut();
+  showLogin();
+});
+
+await guard(async () => {
+  await finishLogin();
+  if (!signedIn()) return showLogin();
+  me = await getJson('/api/me');
+  document.getElementById('login').textContent = me.login;
+  document.getElementById('nav').hidden = document.getElementById('account').hidden = false;
+  await render();
+});

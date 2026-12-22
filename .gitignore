@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.local/
+*.pem
+.DS_Store
+*.hwpx
