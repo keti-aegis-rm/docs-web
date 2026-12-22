@@ -1,0 +1,19 @@
+{
+  "name": "docs-web",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "scripts/check",
+    "dev": "node dev/local.mjs",
+    "build": "node scripts/build-web.mjs",
+    "measure": "node dev/measure-cpu.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.2",
+    "ws": "8.23.1"
+  }
+}

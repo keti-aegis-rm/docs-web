@@ -1,0 +1,17 @@
+name = "docs-web"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Secrets are not listed here. Set them with "wrangler secret put NAME":
+#   APP_CLIENT_SECRET, APP_PRIVATE_KEY, SESSION_KEY (openssl rand -base64 32)
+[vars]
+GITHUB_API = "https://api.github.com"
+GITHUB_WEB = "https://github.com"
+DOCS_REPO = "keti-aegis-rm/docs"
+DOCS_BRANCH = "main"
+WEB_URL = "https://keti-aegis-rm.github.io/docs-web/"
+ADMIN_LOGINS = "seungwooketi"
+MAX_UPLOAD_BYTES = "20971520"
+APP_CLIENT_ID = ""
+APP_INSTALLATION_ID = ""
