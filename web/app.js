@@ -81,7 +81,7 @@ function showLogin(error) {
   body = null;
   main.replaceChildren(el('div', { className: 'login' },
     el('div', {},
-      el('h2', {}, '문서번호를 받고 문서를 올리는 곳'),
+      el('h2', {}, 'AEGIS-RM 문서함'),
       el('p', {}, '문서 저장소에 접근할 수 있는 GitHub 계정으로 로그인해 주세요. 번호가 적힌 템플릿을 받아 작성하고, 올린 문서는 관리자가 승인합니다.'),
       el('button', { onclick: startLogin }, 'GitHub로 로그인'),
       error ? message(error, 'bad') : null),
