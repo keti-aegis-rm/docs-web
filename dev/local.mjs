@@ -1,7 +1,7 @@
 // Serves the page on this machine.
 //   npm run dev                       against a fake GitHub with made-up documents, no account needed
 //   npm run try -- owner/test-repo    against the real GitHub and a private test repository
-// then open http://localhost:8000
+// then open http://localhost:8000, the administrator signs in at http://localhost:8000/#admin
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -48,9 +48,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const repo = process.argv[2];
   if (repo === undefined) {
     const { github, settings } = await startFake();
-    console.log(`Open ${await startPage(settings)} and sign in with one of these made-up tokens:\n${[...github.tokens].map(([token, t]) => `  ${token}  ${t.note}`).join('\n')}`);
+    console.log(`Open ${await startPage(settings)}/#admin and sign in with one of these made-up tokens (only the administrator gets in):\n${[...github.tokens].map(([token, t]) => `  ${token}  ${t.note}`).join('\n')}`);
   } else if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || repo.toLowerCase() === CONFIG.repo.toLowerCase()) {
     console.error(`Name a test repository as owner/name. ${CONFIG.repo} holds the real documents.`);
     process.exitCode = 1;
-  } else console.log(`Using ${repo} on GitHub. Open ${await startPage({ repo })}`);
+  } else console.log(`Using ${repo} on GitHub. Open ${await startPage({ repo })}, the administrator signs in at /#admin`);
 }

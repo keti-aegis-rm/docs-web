@@ -22,12 +22,16 @@ async function getUploads(client) {
     for (const pr of batch) {
       const m = /^upload\/(.+-\d{3})-(v\d+\.\d+)$/.exec(pr.head.ref);
       if (!m || pr.head.repo?.full_name !== pr.base.repo.full_name) continue;
-      found.push({ docid: m[1], version: m[2], branch: pr.head.ref, number: pr.number, url: pr.html_url, open: pr.state === 'open', merged: !!pr.merged_at, sha: pr.head.sha, by: pr.user?.login ?? '', on: pr.created_at });
+      found.push({ docid: m[1], version: m[2], branch: pr.head.ref, number: pr.number, url: pr.html_url, open: pr.state === 'open', merged: !!pr.merged_at, sha: pr.head.sha, by: uploader(pr), on: pr.created_at });
     }
     if (batch.length < 100) break;
   }
   return found;
 }
+
+/** Who uploaded. A request made by the workflow for uploads names the person in its text; '' when it does not. */
+const uploader = (pr) => (pr.user?.login !== 'github-actions[bot]' ? pr.user?.login ?? ''
+  : /^- 올린 사람: `([A-Za-z0-9-]+)`\r?$/m.exec(pr.body ?? '')?.[1] ?? '');
 
 // ---------------------------------------------------------------- numbers
 

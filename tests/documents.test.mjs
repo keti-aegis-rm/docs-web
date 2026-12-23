@@ -363,6 +363,22 @@ test('the administrator sees what waits and approves it', async () => {
   assert.equal((await documents.listMine(as)).find((d) => d.docid === id).state, 'accepted');
 });
 
+test('the uploader of a request made by the workflow is read from its text', async () => {
+  const id = 'DEMO-AAA-ORGA-004';
+  await upload(await signIn('member'), id, await fileFor(id));
+  const boss = await signIn('boss');
+  const pr = gh.pulls.at(-1);
+  const by = async () => (await documents.listWaiting(boss))[0].by;
+  assert.equal(await by(), 'member');
+  pr.user.login = 'github-actions[bot]';
+  pr.body = '- 올린 사람: `some-one`\n- 문서명: `x`';
+  assert.equal(await by(), 'some-one');
+  for (const body of ['', null, '- 올린 사람: some-one', '- 올린 사람: `a b`']) {
+    pr.body = body;
+    assert.equal(await by(), '');
+  }
+});
+
 test('a file that changed after the list was read is not approved', async () => {
   const [as, boss] = [await signIn('member'), await signIn('boss')];
   const id = 'DEMO-AAA-ORGA-004';

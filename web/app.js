@@ -3,7 +3,7 @@
 import { PARTNERS, PROJECT } from './about.js';
 import { CONFIG } from './config.js';
 import { approve, getCodes, isAdmin, listMine, listRegister, listWaiting, openDocument, openTemplate, openWaiting, reject, reserveNumber, takeNumber, upload } from './lib/documents.js';
-import { checkToken, newTokenLink } from './lib/github.js';
+import { ApiError, checkToken, newTokenLink } from './lib/github.js';
 import { HwpxError, documentPath, stamp, templateValues } from './lib/hwpx.js';
 import { forget, keep, load } from './session.js';
 
@@ -15,7 +15,8 @@ const STATES = {
   cancelled: '취소됨',
 };
 const REPO = CONFIG.repo.split('/')[1];
-let me = null; // {client, login, admin, types, orgs}
+const GITHUB = `https://github.com/${CONFIG.repo}`;
+let me = null; // {client, login, types, orgs}
 
 /** Makes an element. Strings become text nodes, "on..." properties become listeners. */
 function el(tag, props = {}, ...children) {
@@ -83,17 +84,47 @@ async function downloadStamped({ docid, title, org, author, scope }) {
 
 // ---------------------------------------------------------------- views
 
-const tokenLink = (text, className = '') => el('a', { href: newTokenLink(CONFIG), target: '_blank', rel: 'noopener', className }, text);
+/** A link into the private repository. GitHub answers 404 to a visitor who is not signed in, so the link
+ * goes through its sign-in page, which sends a signed-in visitor straight on. */
+const goOut = (path, text, className = '') => el('a', { href: `https://github.com/login?return_to=${encodeURIComponent(`${GITHUB}/${path}`)}`, className }, text);
+
+/** The first page. Everyone can read it; the buttons lead to GitHub, where the person signs in. */
+function startView() {
+  const steps = [
+    ['문서번호 받기', 'GitHub 양식에서 유형, 기관, 문서명을 적고 "Create"를 누릅니다. 1분쯤 뒤 번호와 링크 두 개가 댓글로 옵니다.', '2_form.png', 'GitHub의 문서번호 신청 양식'],
+    ['템플릿에 작성하기', '댓글의 "템플릿 내려받기"로 번호가 적힌 hwpx를 받아 한글에서 씁니다.', '3_reply.png', '문서번호와 링크가 적힌 댓글'],
+    ['문서 올리기', '댓글의 "문서 올리기"를 눌러 파일을 놓고 "Commit changes"를 누릅니다. 승인 결과도 댓글과 메일로 옵니다.', '4_upload.png', 'GitHub의 파일 올리기 화면'],
+  ];
+  main.replaceChildren(el('div', { className: 'hero' },
+    el('div', {},
+      el('h2', {}, 'AEGIS-RM 문서함'),
+      el('p', {}, '문서번호를 받고 문서를 올리는 곳입니다. 본인 GitHub 계정으로 로그인하면 됩니다.'),
+      el('div', { className: 'actions' },
+        goOut('issues/new?template=number.yml', '문서번호 받기', 'button'),
+        goOut('issues/new?template=version.yml', '새 버전 올리기', 'button second')),
+      el('p', { className: 'hint' }, 'AEGIS-RM 조직의 초대를 수락한 계정만 열립니다. 404가 보이면 로그인한 계정과 초대 수락 여부를 확인해 주세요.')),
+    el('img', { src: 'sheet.svg', alt: '' })),
+  el('section', { className: 'how' },
+    el('h3', {}, '진행 순서'),
+    el('ol', {}, steps.map(([name, text, picture, alt]) => el('li', {}, el('b', {}, name), el('p', {}, text),
+      el('a', { href: `guide/${picture}`, target: '_blank', rel: 'noopener' }, el('img', { src: `guide/${picture}`, alt: `${alt} (누르면 크게 보기)`, loading: 'lazy' }))))),
+    el('ul', { className: 'links' },
+      el('li', {}, goOut(`issues?q=${encodeURIComponent('is:issue author:@me')}`, '내 신청 보기')),
+      el('li', {}, goOut(`blob/${CONFIG.branch}/REGISTER.md`, '문서 대장')),
+      el('li', {}, goOut(`blob/${CONFIG.branch}/USAGE.md`, '사용 안내')))),
+  el('div', { className: 'about' }, ...about()),
+  el('footer', {}, el('a', { href: '#admin' }, '관리자')));
+}
 
 function signOut(error) {
   forget();
-  showLogin(error);
+  me = null;
+  if (error) showLogin(error);
+  else location.hash = '';
 }
 
+/** Sign-in for the administrator, who approves uploads with a token. */
 function showLogin(error, entered = '') {
-  me = null;
-  document.getElementById('nav').hidden = document.getElementById('account').hidden = true;
-  body = null;
   const token = el('input', { type: 'password', required: true, autocomplete: 'off', spellcheck: false, placeholder: 'github_pat_...', value: entered });
   const remember = el('input', { type: 'checkbox', checked: true });
   const note = message('', 'bad');
@@ -103,45 +134,22 @@ function showLogin(error, entered = '') {
     event.preventDefault();
     run(button, note, async () => {
       const value = token.value.trim();
-      const session = await checkToken(CONFIG, value, { first: true });
+      const session = await openSession(value, true);
       keep({ token: value }, remember.checked);
-      await enter(session);
+      me = session;
+      await render();
     });
   };
-  main.replaceChildren(el('div', { className: 'login' },
-    el('div', {},
-      el('h2', {}, 'AEGIS-RM 문서함'),
-      el('p', {}, '번호가 적힌 템플릿을 받아 작성하고, 올린 문서는 관리자가 승인합니다. 본인 GitHub 토큰으로 로그인합니다.'),
-      el('form', { onsubmit: submit },
-        el('label', {}, 'GitHub 토큰', token),
-        el('label', { className: 'check' }, remember, '이 브라우저에 기억하기'),
-        el('span', { className: 'hint' }, '여럿이 쓰는 PC에서는 끄세요. 끄면 탭을 닫을 때 지워집니다. 토큰은 GitHub에만 보냅니다.'),
-        el('div', {}, button)),
-      note),
-    el('img', { src: 'sheet.svg', alt: '' })),
-  prepare(),
-  el('div', { className: 'about' }, ...about()));
-}
-
-/** How to make the token. The picture shows the one choice that a link cannot fill in. */
-function prepare() {
-  const choice = (name, on) => el('li', { className: on ? 'on' : '' }, name);
-  return el('section', { className: 'prepare' },
-    el('h3', {}, '처음이면 토큰을 먼저 만들어 주세요'),
-    el('p', {}, '처음 한 번만 하면 됩니다. 1년 뒤 만료되면 같은 방법으로 다시 만듭니다.'),
-    el('ol', {},
-      el('li', {}, el('b', {}, `${REPO} 저장소만 고른 토큰 만들기`),
-        el('p', {}, `단추를 누르면 이름, 조직, 기간, 권한이 채워진 화면이 열립니다. 거기서 그림처럼 "Only select repositories"로 바꾸고 ${REPO}만 골라 주세요. "All repositories"인 토큰은 로그인할 수 없습니다.`),
-        el('div', { className: 'mock', role: 'img', ariaLabel: `Repository access에서 Only select repositories를 고르고 ${REPO}를 선택한 모습` },
-          el('b', {}, 'Repository access'),
-          el('ul', {}, choice('Public repositories'), choice('All repositories'), choice('Only select repositories', true)),
-          el('span', { className: 'pick' }, 'Select repositories'),
-          el('span', { className: 'picked' }, CONFIG.repo)),
-        tokenLink('GitHub에서 토큰 만들기', 'button'),
-        el('p', { className: 'hint' }, '조직이 보이지 않으면 메일로 받은 조직 초대를 먼저 수락해 주세요.')),
-      el('li', {}, el('b', {}, '만든 토큰 붙여 넣기'),
-        el('p', {}, '맨 아래 "Generate token"을 누르고, 나온 값을 복사해 위의 칸에 붙여 넣습니다. 값은 GitHub에서 한 번만 보여 줍니다.'),
-        el('p', {}, '토큰은 비밀번호와 같습니다. 메일이나 메신저로 보내지 마세요.'))));
+  frame('관리자 로그인', '올라온 문서를 승인하는 관리자만 씁니다. 번호 받기와 올리기는 첫 화면에서 합니다.');
+  show(el('div', { className: 'panel login' },
+    el('form', { onsubmit: submit },
+      el('label', {}, 'GitHub 토큰', token),
+      el('label', { className: 'check' }, remember, '이 브라우저에 기억하기'),
+      el('span', { className: 'hint' }, '여럿이 쓰는 PC에서는 끄세요. 토큰은 GitHub에만 보냅니다.'),
+      el('div', {}, button)),
+    note,
+    el('p', { className: 'hint' }, el('a', { href: newTokenLink(CONFIG), target: '_blank', rel: 'noopener' }, 'GitHub에서 토큰 만들기'),
+      `: "Repository access"를 "Only select repositories"로 바꾸고 ${REPO}만 고릅니다. "All repositories"인 토큰은 받지 않습니다.`)));
 }
 
 /** The project introduction and the participating organizations. */
@@ -159,8 +167,6 @@ function about() {
         el('div', {}, p.logo && el('img', { src: `logos/${p.logo}`, alt: p.emblem ? '' : p.name }), (p.emblem || !p.logo) && el('b', {}, p.name)), el('span', {}, p.role)))))),
   ];
 }
-
-const aboutView = () => show(el('div', { className: 'panel about' }, ...about()));
 
 function newView() {
   const type = el('select', { required: true }, options(Object.entries(me.types).map(([k, v]) => [k, `${v} (${k})`]), '골라 주세요'));
@@ -362,7 +368,7 @@ async function registerView() {
 }
 
 async function waitingView() {
-  const items = me.admin ? await listWaiting(me) : [];
+  const items = await listWaiting(me);
   if (location.hash !== '#waiting') return;
   show(...(items.length ? items.map(waitingCard) : [el('div', { className: 'panel' }, '승인을 기다리는 문서가 없습니다.')]));
 }
@@ -375,7 +381,7 @@ function waitingCard(item) {
       el('div', {}, el('div', { className: 'name' }, item.title), el('div', { className: 'id' }, item.docid)),
       el('span', { className: 'state waiting' }, item.version)),
     el('dl', { className: 'facts' },
-      el('dt', {}, '올린 사람'), el('dd', {}, item.by),
+      el('dt', {}, '올린 사람'), el('dd', {}, item.by || '확인 필요 (GitHub에서 확인해 주세요)'),
       el('dt', {}, '기관'), el('dd', {}, me.orgs[item.org] ?? item.org),
       el('dt', {}, '반영된 버전'), el('dd', {}, item.current || '없음 (새 문서)')),
     el('a', { href: item.url, target: '_blank', rel: 'noopener' }, 'GitHub에서 자동 점검 결과 보기'),
@@ -410,7 +416,7 @@ function waitingCard(item) {
       event.preventDefault();
       run(yes, note, async () => {
         await reject(me, item, reason.value);
-        return finish('rejected', '반려했습니다. 올린 사람의 내 문서에 사유가 보입니다.');
+        return finish('rejected', '반려했습니다. 사유는 신청한 곳에 댓글로 전달됩니다.');
       });
     };
     actions.replaceChildren(el('form', { onsubmit: submit }, el('label', {}, '반려 사유', reason), el('div', { className: 'actions' }, yes, back())));
@@ -427,12 +433,16 @@ const VIEWS = {
   '#mine': [mineView, '내 문서', '받은 번호로 문서를 올리고 승인 상태를 확인합니다.'],
   '#register': [registerView, '문서 대장', '승인되어 저장소에 반영된 문서입니다.'],
   '#waiting': [waitingView, '승인 대기', '올라온 문서를 확인하고 승인하거나 반려합니다.'],
-  '#about': [aboutView, '과제 안내', 'AEGIS-RM이 하는 일과 참여기관입니다.'],
 };
 
+/** The first page has no address part, so a kept token never replaces it. The rest needs the token. */
 async function render() {
-  if (!me) return;
-  if (!VIEWS[location.hash] || (location.hash === '#waiting' && !me.admin)) history.replaceState(null, '', '#new');
+  const start = !location.hash;
+  document.getElementById('nav').hidden = document.getElementById('account').hidden = start || !me;
+  if (start) return startView();
+  if (!me) return signIn();
+  document.getElementById('login').textContent = me.login;
+  if (!VIEWS[location.hash]) history.replaceState(null, '', '#waiting');
   for (const a of document.querySelectorAll('#nav a')) {
     if (a.hash === location.hash) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
@@ -449,32 +459,32 @@ async function guard(task) {
   } catch (e) {
     if (!e.code) console.error(e);
     if (e.code === 'signed_out') return signOut(e);
+    if (!location.hash) return; // the person went back to the first page
     if (!me) return showLogin(e); // the token stays, so a reload tries it again
     show(el('div', { className: 'panel' }, message(e.message, 'bad'), el('div', { className: 'actions' }, el('button', { className: 'quiet', onclick: () => location.reload() }, '다시 시도'))));
   }
 }
 
-window.addEventListener('hashchange', render);
-document.getElementById('logout').addEventListener('click', () => signOut());
-
-async function enter(session) {
-  me = { ...session, admin: isAdmin(CONFIG, session.login), ...await getCodes(session) };
-  document.getElementById('login').textContent = me.login;
-  document.getElementById('nav').hidden = document.getElementById('account').hidden = false;
-  document.getElementById('waiting').hidden = !me.admin;
-  await render();
+/** Checks a token and gets what every view needs. */
+async function openSession(token, first) {
+  const session = await checkToken(CONFIG, token, { first });
+  if (!isAdmin(CONFIG, session.login)) throw new ApiError('관리자 계정이 아닙니다. 번호 받기와 올리기는 첫 화면에서 해 주세요', 'not_admin');
+  return { ...session, ...await getCodes(session) };
 }
 
-await guard(async () => {
+const signIn = () => guard(async () => {
   const kept = load();
   if (!kept?.token) return showLogin();
-  let session;
   try {
-    session = await checkToken(CONFIG, kept.token);
+    me = await openSession(kept.token);
   } catch (e) {
-    if (e.code !== 'too_wide') throw e;
+    if (!['too_wide', 'not_admin'].includes(e.code)) throw e;
     forget();
-    return showLogin(e, kept.token); // the same token works again once it is limited on GitHub
+    return showLogin(e, e.code === 'too_wide' ? kept.token : ''); // the same token works again once it is limited on GitHub
   }
-  await enter(session);
+  await render();
 });
+
+window.addEventListener('hashchange', render);
+document.getElementById('logout').addEventListener('click', () => signOut());
+await render();
