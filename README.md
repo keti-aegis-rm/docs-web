@@ -11,7 +11,7 @@ The documents stay in a separate private repository. This public repository hold
 | First page with the links to the forms on GitHub | works |
 | Administrator: sign-in with a token, approval, register, own numbers and uploads | works |
 | Run against the real GitHub with a private test repository | done on 2026-12-23 with files up to 20 MB, one administrator account |
-| Publication on GitHub Pages | prepared, not started |
+| Publication on GitHub Pages | live since 2026-12-23 at https://keti-aegis-rm.github.io/docs-web/ |
 | Official registration of a document | done on GitHub with a release, not in the page |
 
 ## How it works
@@ -110,4 +110,4 @@ With a clone of the documents repository in `../docs` (or `DOCS_DIR` set), the t
 
 ## Publish
 
-The workflow "Publish the page" runs the checks, builds `dist/` and puts it on GitHub Pages. It runs only when someone starts it from the Actions tab on `main`, so a merge does not publish anything. Before the first run, set the source under Settings, Pages to "GitHub Actions".
+The workflow "Publish the page" runs the checks, builds `dist/` and puts it on GitHub Pages. It runs only when someone starts it from the Actions tab on `main`, so a merge does not publish anything. The administrator then approves the deployment in the run. Members of the organization cannot publish other Pages.
