@@ -1,18 +1,8 @@
 # docs-web
 
-Start page of a GitHub-hosted document repository. Members reserve a document number, get a template with the number filled in and upload the document on GitHub itself, with their usual GitHub login. The administrator approves or rejects uploads in this page.
+**Retired on 2026-12-24.** The document portal moved to https://aegisrm-docs.datasec.work. The published page (`moved/index.html`) only says so and links there.
 
-The documents stay in a separate private repository. This public repository holds only the page. It uses GitHub and nothing else: no server, no outside service, no paid plan.
-
-## Status
-
-| Part | State |
-|---|---|
-| First page with the links to the forms on GitHub | works |
-| Administrator: sign-in with a token, approval, register, own numbers and uploads | works |
-| Run against the real GitHub with a private test repository | done on 2026-12-23 with files up to 20 MB, one administrator account |
-| Publication on GitHub Pages | live since 2026-12-23 at https://keti-aegis-rm.github.io/docs-web/ |
-| Official registration of a document | done on GitHub with a release, not in the page |
+The code below is the earlier portal: a static page that sent members to forms on GitHub and gave the administrator an approval view. It is no longer published. The rest of this file describes it as it was.
 
 ## How it works
 
@@ -110,4 +100,4 @@ With a clone of the documents repository in `../docs` (or `DOCS_DIR` set), the t
 
 ## Publish
 
-The workflow "Publish the page" runs the checks, builds `dist/` and puts it on GitHub Pages. It runs only when someone starts it from the Actions tab on `main`, so a merge does not publish anything. The administrator then approves the deployment in the run. Members of the organization cannot publish other Pages.
+The workflow "Publish the page" runs the checks and puts `moved/index.html` on GitHub Pages, together with `web/guide`, because the earlier user guide still shows those pictures. It runs only when someone starts it from the Actions tab on `main`, so a merge does not publish anything. The administrator then approves the deployment in the run.

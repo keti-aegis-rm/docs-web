@@ -1,5 +1,5 @@
 # docs-web
-Start page of a private GitHub repository of numbered documents, and the approval view of its administrator. The approval view calls GitHub's API from the browser; there is no server.
+Retired: only moved/index.html is published, a notice with the new address. The rest is the earlier portal, kept but not published: start page of a private GitHub repository of numbered documents, and the approval view of its administrator. The approval view calls GitHub's API from the browser; there is no server.
 Check: scripts/check
 ## Rules for this repository
 - This repository is public and the documents repository is not. Never put real documents, document numbers, templates, organization lists, contact details, secrets or links to internal tools in code, tests, commits, branches, issues or pull requests. Tests use the made-up prefix DEMO. scripts/check looks for the common cases
